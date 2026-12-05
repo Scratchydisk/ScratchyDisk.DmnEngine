@@ -4,6 +4,8 @@ DMN has one expression grammar, FEEL, and two semantic profiles for it. B-FEEL (
 
 This page summarises what changes, how the two dialects are selected, what DMN 1.7 Beta 1 added, and what the engine does with a B-FEEL declaration.
 
+> **Status:** DMN 1.6 B-FEEL is implemented in the engine. A DMN 1.6 model must use the dated 1.6 URI; later B-FEEL URIs are recognised and rejected until 1.7 support lands.
+
 ## The one-sentence difference
 
 In FEEL, `null` means either missing data or an execution error. In B-FEEL, `null` means missing data only; an operation that would fail returns a type-appropriate default and a warning is produced instead.
@@ -208,4 +210,5 @@ The arithmetic table is consistent once the precedence of the conversion rules i
 - DMN 1.7 Beta 1 specification, chapter 11 — <https://www.omg.org/spec/DMN/>
 - DMN 1.6 XSD — <https://www.omg.org/spec/DMN/20240513/DMN16.xsd>
 - Engine: `parser/DmnExpressionLanguage.cs`, `engine/definition/DmnDefinitionFactory.cs`, `engine/definition/ExpressionLanguageInheritance.cs`, `feel/FeelDialect.cs`, `feel/eval/FeelBFeelSemantics.cs`, `feel/functions/FeelBuiltInFunctions.cs`
+- Canonical tests: `ScratchyDisk.DmnEngine.Test.Shared/unit/v16/Dmn16BFeelEvaluationTests.cs`
 - [Boxed expressions](boxed-expressions.md) — the XML boxes that carry these expressions

@@ -13,6 +13,7 @@ See the latest changes in the [changelog](changelog.md).
 - **Full FEEL evaluator** — ANTLR4-based lexer, parser, and tree-walking interpreter supporting the complete FEEL expression language, including `if`/`then`/`else`, `for`/`in`/`return`, `some`/`every` quantifiers, list/context operations, ranges, and ~80 built-in functions
 - **DMN 1.1 through 1.6** — auto-detects the DMN version from the XML namespace
 - **FEEL 1.6 additions** — descendant expressions, temporal `.value`, single-parameter rounding, zoned date-time construction and numeric literal forms
+- **B-FEEL 1.6** — the business-friendly FEEL dialect: two-valued boolean logic, typed defaults for failed operations and arithmetic coercion
 - **DMN 1.6 error handling** — lenient diagnostics by default, with an opt-in strict mode
 - **Decision tables** with all standard hit policies (Unique, First, Priority, Any, Collect, RuleOrder, OutputOrder)
 - **Expression decisions** — single FEEL expression producing an output
@@ -44,6 +45,18 @@ See the latest changes in the [changelog](changelog.md).
 | OMG DMN TCK (pinned snapshot, committed baseline) | 3,419 of 3,437 cases; remaining 18 need external Java classes |
 | B-FEEL dialect (DMN 1.6) | Supported, including two-valued logic, typed defaults and arithmetic coercion; DMN 1.7 Beta dialect support is deferred ([details](docs/feel-vs-b-feel.md)) |
 | ONNX external functions | Deferred (optional for Level 3 conformance) |
+
+### B-FEEL at a glance
+
+B-FEEL keeps the FEEL grammar but changes what a failure means. The engine supports the DMN 1.6 dialect.
+
+| | FEEL | B-FEEL |
+|---|---|---|
+| `null` | Missing data or an error | Missing data only |
+| Failed operation | Returns `null` | Returns a type-specific default (`false`, `0`, `""`, the epoch, a zero duration, `[]` or `(0..0)`) |
+| Boolean logic | True, false or null | True or false |
+
+A failed B-FEEL operation also records a warning in `Diagnostics`. The full comparison, the 1.6/1.7 URI rules and the engine mapping are in [FEEL and B-FEEL](docs/feel-vs-b-feel.md).
 
 Canonical references:
 
@@ -243,7 +256,7 @@ npm run generate
 |----------|-------------|
 | [Model sets](docs/model-sets.md) | Loading a folder of models by namespace, import resolution, metadata rules |
 | [Boxed expressions](docs/boxed-expressions.md) | The full decision-logic vocabulary, XML boxes vs FEEL text, engine mapping |
-| [FEEL and B-FEEL](docs/feel-vs-b-feel.md) | The same grammar with different null semantics, defaults by type, version differences, engine status |
+| [FEEL and B-FEEL](docs/feel-vs-b-feel.md) | The same grammar with different null semantics, typed defaults, the supported 1.6 implementation and the 1.7 URI boundary |
 | [DMN editors](docs/dmn-editors.md) | What Camunda Modeler and dmn-js expose, version coverage, authoring the rest |
 | [DMN TCK baseline](docs/tck.md) | Conformance runner, result vocabulary, comparison rules, ratchet workflow |
 | [Conformance test policy](docs/conformance-test-policy.md) | Test-first rule, canonical sources, citation and traceability requirements |
