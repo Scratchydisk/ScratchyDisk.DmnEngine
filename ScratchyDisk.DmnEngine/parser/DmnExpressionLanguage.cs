@@ -17,15 +17,27 @@ namespace ScratchyDisk.DmnEngine.Parser
         /// </summary>
         public const string Onnx = "ONNX";
         /// <summary>
+        /// True when the language identifies the B-FEEL dialect. The 1.6 URI is matched
+        /// exactly; later DMN versions use the same suffix with a different (or no) date,
+        /// so any URI ending in <c>/B-FEEL/</c> is recognised as well. This keeps a
+        /// newer declaration from being silently treated as FEEL.
+        /// </summary>
+        public static bool IsBFeel(string language)
+        {
+            if (string.IsNullOrWhiteSpace(language)) return false;
+            var value = language.Trim();
+            if (string.Equals(value, BFeel, StringComparison.OrdinalIgnoreCase)) return true;
+            return value.EndsWith("/B-FEEL/", StringComparison.OrdinalIgnoreCase)
+                   && value.IndexOf("omg.org/spec/DMN", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        /// <summary>
         /// Maps an expressionLanguage value to the evaluator dialect. FEEL and an omitted
         /// language map to <see cref="FeelDialect.Feel"/>.
         /// </summary>
         public static FeelDialect Resolve(string language)
         {
-            if (string.IsNullOrWhiteSpace(language)) return FeelDialect.Feel;
-            return string.Equals(language.Trim(), BFeel, StringComparison.OrdinalIgnoreCase)
-                ? FeelDialect.BFeel
-                : FeelDialect.Feel;
+            return IsBFeel(language) ? FeelDialect.BFeel : FeelDialect.Feel;
         }
     }
 }

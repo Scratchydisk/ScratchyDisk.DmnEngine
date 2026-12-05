@@ -154,6 +154,12 @@ namespace ScratchyDisk.DmnEngine.Engine.Definition
         public static DmnDefinition CreateDmnDefinition(DmnModel source, DmnModelSet models = null)
         {
             if (source == null) throw new ArgumentNullException(nameof(source));
+
+            // Stamp the root model's own expressions before imports are flattened in, so an
+            // importing model's default can never leak into an imported model's expressions.
+            if (source.ImportAliases == null)
+                ExpressionLanguageInheritance.ApplyDefaults(source);
+
             ModelImportResolver.Resolve(source, models);
             ValidateExpressionLanguages(source);
             var factory = new DmnDefinitionFactory(source);
@@ -161,30 +167,18 @@ namespace ScratchyDisk.DmnEngine.Engine.Definition
         }
         private static void ValidateExpressionLanguages(DmnModel source)
         {
-            foreach (var decision in source.Decisions ?? Enumerable.Empty<Decision>())
-            {
-                ValidateExpressionLanguage(decision.Expression);
-                var table = decision.DecisionTable;
-                if (table == null) continue;
-                foreach (var input in table.Inputs ?? Enumerable.Empty<DecisionTableInput>())
-                    ValidateExpressionLanguage(input.InputExpression);
-                foreach (var rule in table.Rules ?? Enumerable.Empty<DecisionRule>())
-                {
-                    foreach (var entry in rule.InputEntries ?? Enumerable.Empty<Expression>())
-                        ValidateExpressionLanguage(entry);
-                    foreach (var entry in rule.OutputEntries ?? Enumerable.Empty<Expression>())
-                        ValidateExpressionLanguage(entry);
-                }
-            }
+            // Walk the same tree that inheritance stamps, so an inherited or boxed
+            // declaration is rejected exactly like a top-level one.
+            ExpressionLanguageInheritance.ForEachExpression(source, ValidateExpressionLanguage);
         }
         private static void ValidateExpressionLanguage(Expression expression)
         {
             if (string.IsNullOrWhiteSpace(expression?.Language)) return;
             var language = expression.Language.Trim();
-            if (string.Equals(language, DmnExpressionLanguage.BFeel, StringComparison.OrdinalIgnoreCase))
+            if (DmnExpressionLanguage.IsBFeel(language))
             {
                 throw Logger.Fatal<DmnParserException>(
-                    $"B-FEEL expression language is not supported: {DmnExpressionLanguage.BFeel}. Supported expression language: FEEL.");
+                    $"B-FEEL expression language is not supported: {language}. Supported expression language: FEEL.");
             }
             if (string.Equals(language, DmnExpressionLanguage.Onnx, StringComparison.OrdinalIgnoreCase))
             {

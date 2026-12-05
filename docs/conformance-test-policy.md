@@ -7,6 +7,7 @@ This repository builds to the OMG DMN and FEEL specifications. Every behavioural
 - **DMN 1.6** — OMG document `formal/25-12-02`, https://www.omg.org/spec/DMN/1.6
 - **DMN 1.6 model XSD** — https://www.omg.org/spec/DMN/20240513/DMN16.xsd
 - **B-FEEL language URI** — https://www.omg.org/spec/DMN/20240513/B-FEEL/
+- **B-FEEL language URI (DMN 1.7 Beta 1)** — https://www.omg.org/spec/DMN/B-FEEL/ (recognised and rejected; DMN 1.7 is not yet supported)
 - **DMN 1.5** — https://www.omg.org/spec/DMN/1.5
 - **DMN 1.4** — https://www.omg.org/spec/DMN/1.4
 - DMN 1.1–1.3 specifications as referenced by the existing regression suite.

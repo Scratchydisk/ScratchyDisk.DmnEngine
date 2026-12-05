@@ -44,6 +44,16 @@ namespace ScratchyDisk.DmnEngine.Test.Unit
         }
 
         [TestMethod]
+        public void Dmn16_13_3_DetectUnversionedBFeel()
+        {
+            var result = DmnExpressionLanguageInspector.Detect(
+                "<definitions xmlns=\"https://www.omg.org/spec/DMN/20240513/MODEL/\" expressionLanguage=\"https://www.omg.org/spec/DMN/B-FEEL/\"/>");
+
+            result.ExpressionLanguage.Should().Be("B-FEEL");
+            result.IsSupported.Should().BeFalse();
+        }
+
+        [TestMethod]
         public void Dmn16_13_3_DetectMixedLanguages()
         {
             var result = DmnExpressionLanguageInspector.Detect(

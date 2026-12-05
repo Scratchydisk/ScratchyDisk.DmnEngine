@@ -25,6 +25,14 @@ namespace ScratchyDisk.DmnEngine.Parser.Dto
         [XmlIgnore]
         public string SourcePath { get; set; }
 
+        /// <summary>
+        /// Default expression language for the model (DMN <c>expressionLanguage</c> on
+        /// <c>definitions</c>). Individual expressions override this value; a missing
+        /// value means FEEL.
+        /// </summary>
+        [XmlAttribute("expressionLanguage")]
+        public string ExpressionLanguage { get; set; }
+
         /// <summary>Aliases produced by import flattening.</summary>
         [XmlIgnore]
         public ModelImportAliases ImportAliases { get; set; }

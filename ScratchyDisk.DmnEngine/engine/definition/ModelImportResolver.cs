@@ -244,6 +244,10 @@ namespace ScratchyDisk.DmnEngine.Engine.Definition
 
                 foreach (var entry in entries.Where(e => e.NamePrefix.Length > 0))
                 {
+                    // Stamp the imported model with its own default before its elements move
+                    // into the root model, so the importing model's default cannot override it.
+                    ExpressionLanguageInheritance.ApplyDefaults(entry.Model);
+
                     foreach (var input in entry.Model.InputData ?? Enumerable.Empty<InputData>())
                     {
                         input.Name = GlobalName(entry, input.Name ?? input.Id ?? "");

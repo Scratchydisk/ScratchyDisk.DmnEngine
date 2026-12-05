@@ -29,7 +29,7 @@ namespace ScratchyDisk.DmnEngine.Parser
                     var language = reader.GetAttribute("expressionLanguage");
                     if (!string.IsNullOrWhiteSpace(language))
                     {
-                        if (string.Equals(language.Trim(), DmnExpressionLanguage.BFeel, StringComparison.OrdinalIgnoreCase))
+                        if (DmnExpressionLanguage.IsBFeel(language))
                             languages.Add("B-FEEL");
                         else if (string.Equals(language.Trim(), "ONNX", StringComparison.OrdinalIgnoreCase))
                             languages.Add("ONNX");
