@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased] ##
 
+## [2.3.0] - 2026-12-05 ##
+### Added ###
+- **DMN 1.6 B-FEEL** — models declaring the dated 1.6 B-FEEL URI are evaluated with two-valued boolean logic, typed defaults for failed operations, arithmetic coercion and warning diagnostics. `DmnExecutionContext.Diagnostics` records substituted defaults as `B-FeelWarning` entries.
+- **B-FEEL documentation** — guides for boxed expressions, editor coverage and the differences between FEEL and B-FEEL.
+### Changed ###
+- B-FEEL models are evaluated for DMN 1.6 instead of failing fast. Later B-FEEL URIs are rejected in a 1.6 model with a clear version error rather than being evaluated with 1.6 semantics.
+- A definitions-level `expressionLanguage` is inherited by blank expressions; an element-level declaration still wins.
+### Fixed ###
+- The expression-language inspector reports mixed FEEL/B-FEEL models as supported instead of unsupported.
+
 ## [2.2.0] - 2026-11-25 ##
 ### Changed ###
 - **Testbed client upgraded to Nuxt 4** — the client uses the Nuxt 4 `app/` layout, Nuxt 4.7 and Vue 3.5, which clears the Nuxt 3 security advisories (`@nuxt/schema`, `@nuxt/vite-builder`, `@nuxt/nitro-server`). The static build and the ASP.NET-hosted testbed are unchanged from a user's point of view.

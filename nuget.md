@@ -19,6 +19,7 @@ You can also create definitions programmatically using the `DmnDefinitionBuilder
 
 - Full FEEL evaluator with ANTLR4 grammar, including first-class functions and declared-type conformance
 - DMN 1.1 through 1.6 with auto-detection
+- DMN 1.6 B-FEEL: two-valued boolean logic, typed defaults, arithmetic coercion and warning diagnostics
 - All standard decision table hit policies
 - Boxed decision logic: contexts, relations, lists, invocations, conditionals, iterations, filters and nested decision tables
 - Business knowledge models and decision services, invokable from expressions or directly
