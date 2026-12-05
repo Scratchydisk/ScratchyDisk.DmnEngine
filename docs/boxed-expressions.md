@@ -153,7 +153,7 @@ The engine has three top-level decision types:
 
 That is narrower than the specification's use of "boxed expression", which includes tables and literal expressions. When the code says "boxed expression decision", it usually means "a decision whose body is a context, relation, list, invocation, conditional, iterator or filter."
 
-The distinction also matters for B-FEEL and DMN 1.7. A model that writes `for x in null return x` inside a literal expression runs through `FeelEvaluator`. A model that uses the XML `<for>`, `<some>` or `<every>` box runs through the boxed-expression classes instead. Any B-FEEL null-collection semantics have to be applied to both paths, not just one.
+The distinction also matters for B-FEEL and DMN 1.7. A model that writes `for x in null return x` inside a literal expression runs through `FeelEvaluator`. A model that uses the XML `<for>`, `<some>` or `<every>` box runs through the boxed-expression classes instead. Any B-FEEL null-collection semantics have to be applied to both paths, not just one. See [FEEL and B-FEEL](feel-vs-b-feel.md) for the dialect differences.
 
 ## Common misconceptions
 

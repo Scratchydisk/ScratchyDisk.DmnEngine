@@ -42,7 +42,7 @@ See the latest changes in the [changelog](changelog.md).
 | DMN imports and multi-model folders (`DmnModelSet`) | Supported |
 | Declared FEEL type conformance at decision, parameter and result boundaries | Supported |
 | OMG DMN TCK (pinned snapshot, committed baseline) | 3,419 of 3,437 cases; remaining 18 need external Java classes |
-| B-FEEL dialect | Detection and fail-fast only; full chapter 11 semantics deferred |
+| B-FEEL dialect | Detection and fail-fast only; full chapter 11 semantics deferred ([details](docs/feel-vs-b-feel.md)) |
 | ONNX external functions | Deferred (optional for Level 3 conformance) |
 
 Canonical references:
@@ -243,6 +243,7 @@ npm run generate
 |----------|-------------|
 | [Model sets](docs/model-sets.md) | Loading a folder of models by namespace, import resolution, metadata rules |
 | [Boxed expressions](docs/boxed-expressions.md) | The full decision-logic vocabulary, XML boxes vs FEEL text, engine mapping |
+| [FEEL and B-FEEL](docs/feel-vs-b-feel.md) | The same grammar with different null semantics, defaults by type, version differences, engine status |
 | [DMN editors](docs/dmn-editors.md) | What Camunda Modeler and dmn-js expose, version coverage, authoring the rest |
 | [DMN TCK baseline](docs/tck.md) | Conformance runner, result vocabulary, comparison rules, ratchet workflow |
 | [Conformance test policy](docs/conformance-test-policy.md) | Test-first rule, canonical sources, citation and traceability requirements |
