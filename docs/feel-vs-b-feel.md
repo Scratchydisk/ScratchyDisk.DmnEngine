@@ -20,7 +20,7 @@ B-FEEL shares the FEEL grammar. A parser that already handles FEEL does not need
 
 No DMN conformance level requires it. Level 3 requires clause 10, the FEEL language. B-FEEL is chapter 11 and sits outside that requirement, so it is an optional dialect. An implementation can be fully Level 3 conformant without evaluating B-FEEL.
 
-This matters for how an engine should handle the declaration. Treating B-FEEL as FEEL is not a harmless fallback: it silently changes results. Detection and a clear rejection are better than a wrong answer.
+This matters for how an engine should handle the declaration. Treating B-FEEL as FEEL is not a harmless fallback: it silently changes results. The engine therefore evaluates the DMN 1.6 dialect and rejects later B-FEEL URIs that it does not yet implement.
 
 ## Selecting the dialect
 
@@ -155,7 +155,7 @@ DMN 1.6 chapter 11 covered built-in functions that return collections (`split`, 
 
 The last two rows are the important contrast. B-FEEL changes null, not the empty collection. An empty collection still produces `false` for `some` and `true` for `every`; only a null iteration context forces `false` for both.
 
-If you implement DMN 1.6 B-FEEL, these iteration rules are not in the 1.6 text. They are a 1.7 Beta 1 addition and need to be gated to the 1.7 dialect (or enabled only when the model declares the 1.7 B-FEEL URI).
+If you implement DMN 1.6 B-FEEL, these iteration rules are not in the 1.6 text. They are a 1.7 Beta 1 addition and need to be gated to the 1.7 dialect. The engine implements the 1.6 rules; a 1.6 B-FEEL model keeps the existing `for`/`some`/`every` behaviour rather than the 1.7 null-collection rules.
 
 ## What B-FEEL does not change
 
@@ -167,41 +167,45 @@ If you implement DMN 1.6 B-FEEL, these iteration rules are not in the 1.6 text. 
 
 ## What the engine does
 
-The engine supports FEEL. It recognises B-FEEL and fails fast; it does not evaluate it.
+The engine supports FEEL and the DMN 1.6 B-FEEL dialect. A 1.6 model that declares the dated 1.6 B-FEEL URI is built and executed normally. A later B-FEEL URI is rejected during definition construction, before any decision runs.
 
 | Piece | Behaviour |
 |---|---|
 | `parser/DmnExpressionLanguage.cs` | `IsBFeel()` matches the exact 1.6 URI, and any OMG DMN URI ending `/B-FEEL/` (which covers the unversioned 1.7 Beta 1 URI). `Resolve()` maps a declaration to `FeelDialect.Feel` or `FeelDialect.BFeel`. |
-| `engine/definition/DmnDefinitionFactory.cs` | `ValidateExpressionLanguage()` throws `DmnParserException` for a B-FEEL declaration: `B-FEEL expression language is not supported: <uri>. Supported expression language: FEEL.` |
-| `engine/definition/ExpressionLanguageInheritance.cs` | The validation walks every expression in the model, so a definitions-level default, a boxed expression, a table cell or a BKM body is rejected the same way. |
-| `feel/FeelDialect.cs` | `FeelDialect.BFeel` exists as a marker for future work. |
-| `feel/FeelEngine.cs` | `Evaluate(..., FeelDialect.BFeel)` throws `NotSupportedException` rather than falling back to FEEL. |
+| `engine/definition/DmnDefinitionFactory.cs` | Accepts the exact 1.6 URI. A later B-FEEL URI in a 1.6 model is rejected with a message pointing at the 1.6 URI, so 1.6 semantics are not silently applied to a 1.7 declaration. |
+| `engine/definition/ExpressionLanguageInheritance.cs` | The language is stamped on every expression in the model, so a definitions-level default, a boxed expression, a table cell and a BKM body all reach the evaluator with the same dialect. |
+| `feel/FeelDialect.cs` | `FeelDialect.BFeel` selects the 1.6 dialect. |
+| `feel/FeelEvaluator.cs` | Implements the two-valued boolean rules, the arithmetic coercion rules and the warning messages for substituted defaults. |
+| `feel/functions/FeelBuiltInFunctions.cs` | Applies the typed defaults in B-FEEL mode, including the numeric-list filtering for `sum`, `mean`, `median`, `product` and `stddev`. |
+| `feel/FeelEngine.cs` | Exposes the dialect on `Evaluate` and `EvaluateExpression`; a B-FEEL call is evaluated with the B-FEEL evaluator rather than throwing. |
+| `engine/execution/context/DmnExecutionContext.cs` | Moves B-FEEL warnings into `Diagnostics` with `ExceptionType = "B-FeelWarning"`. |
+| `parser/DmnExpressionLanguageInspector.cs` | Reports `B-FEEL` as supported, so the CLI and testbed do not flag a 1.6 B-FEEL model as unsupported. |
 
-Because the rejection happens while the definition is built, a B-FEEL model fails before any decision is executed. There is no partial run in which some expressions are evaluated as FEEL.
+The engine applies the 1.6 chapter 11 rules. The 1.7 iteration rules are not enabled for a 1.6 model: a null `for` context still produces the engine's existing empty result, and a null `every` context still produces `true` as in FEEL.
 
 ## Handling a B-FEEL model
 
-There are three honest options:
+There are four options:
 
-1. **Translate the model to FEEL.** Keep the logic but make the error cases explicit, for example `if x = null then 0 else x`. This is the only option that runs in this engine today.
-2. **Use a B-FEEL implementation.** B-FEEL is a published dialect; another engine may implement chapter 11.
-3. **Change the model's semantics deliberately.** Removing the `expressionLanguage` attribute turns the model into FEEL, which is not the same model. Do that only after checking that no expression relies on a B-FEEL default.
+1. **Run it directly.** The CLI, the testbed and the execution API accept a DMN 1.6 B-FEEL model and select the dialect from `expressionLanguage`.
+2. **Translate the model to FEEL.** Keep the logic but make the error cases explicit, for example `if x = null then 0 else x`. This is the right choice when the model must run on an older engine.
+3. **Use another B-FEEL implementation.** B-FEEL is a published dialect; another engine may implement chapter 11.
+4. **Change the model's semantics deliberately.** Removing the `expressionLanguage` attribute turns the model into FEEL, which is not the same model. Do that only after checking that no expression relies on a B-FEEL default.
 
-Do not remove the attribute merely to get the file to load. The errors that B-FEEL hides will reappear as nulls, and a decision table may treat those nulls as non-matches.
+Do not remove the attribute merely to get the file to load on an older engine. The errors that B-FEEL hides will reappear as nulls, and a decision table may treat those nulls as non-matches.
 
 ## Specification caveats
 
-Two examples in DMN 1.7 Beta 1 §11 do not agree with the prose around them:
+One example in DMN 1.7 Beta 1 §11.7 does not agree with the prose around it:
 
 - The §11.7 table gives `some x in null satisfies x > 0` the B-FEEL result `[]`. The prose says the quantified expression returns `false`, and `some` is a boolean construct, so `false` is the consistent reading.
-- The §11.9 table gives `date("2021-01-01") + 7` the B-FEEL result `7`. The conversion rule says the non-date operand becomes a duration and Table 58 then applies, which yields a date, not a number. The rule is the safer implementation guide.
 
-These look like editorial errors rather than deliberate exceptions. The B-FEEL prose is normative; the comparison tables are illustrative.
+The arithmetic table is consistent once the precedence of the conversion rules is applied. The rules are ordered string, number, then temporal, so a numeric operand wins over a date operand. That is why `date("2021-01-01") + 7` is `7`: the date is converted through the B-FEEL `number()` function, which yields 0 on failure, and `0 + 7` is 7.
 
 ## References
 
 - DMN 1.6 specification, chapter 11 — <https://www.omg.org/spec/DMN/1.6>
 - DMN 1.7 Beta 1 specification, chapter 11 — <https://www.omg.org/spec/DMN/>
 - DMN 1.6 XSD — <https://www.omg.org/spec/DMN/20240513/DMN16.xsd>
-- Engine: `parser/DmnExpressionLanguage.cs`, `engine/definition/DmnDefinitionFactory.cs`, `engine/definition/ExpressionLanguageInheritance.cs`, `feel/FeelDialect.cs`
+- Engine: `parser/DmnExpressionLanguage.cs`, `engine/definition/DmnDefinitionFactory.cs`, `engine/definition/ExpressionLanguageInheritance.cs`, `feel/FeelDialect.cs`, `feel/eval/FeelBFeelSemantics.cs`, `feel/functions/FeelBuiltInFunctions.cs`
 - [Boxed expressions](boxed-expressions.md) — the XML boxes that carry these expressions

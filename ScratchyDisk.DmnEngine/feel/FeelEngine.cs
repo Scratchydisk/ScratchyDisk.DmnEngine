@@ -57,8 +57,22 @@ namespace ScratchyDisk.DmnEngine.Feel
         /// <returns>The evaluation result</returns>
         public object EvaluateExpression(string expression, FeelEvaluationContext evalContext, FeelScope scope = null)
         {
+            return EvaluateExpression(expression, evalContext, FeelDialect.Feel, scope);
+        }
+
+        /// <summary>
+        /// Evaluates a FEEL expression in the selected dialect and returns the result.
+        /// </summary>
+        /// <param name="expression">The FEEL expression text</param>
+        /// <param name="evalContext">The evaluation context with variable values</param>
+        /// <param name="dialect">The FEEL dialect to evaluate</param>
+        /// <param name="scope">Optional scope for multi-word name resolution</param>
+        /// <returns>The evaluation result</returns>
+        public object EvaluateExpression(string expression, FeelEvaluationContext evalContext,
+            FeelDialect dialect, FeelScope scope = null)
+        {
             var ast = ParseExpression(expression, scope);
-            return Evaluate(ast, evalContext);
+            return Evaluate(ast, evalContext, dialect);
         }
 
         /// <summary>
@@ -72,9 +86,18 @@ namespace ScratchyDisk.DmnEngine.Feel
         /// <returns>True if the input matches</returns>
         public bool EvaluateSimpleUnaryTests(string expression, object inputValue, FeelEvaluationContext evalContext, FeelScope scope = null)
         {
+            return EvaluateSimpleUnaryTests(expression, inputValue, evalContext, FeelDialect.Feel, scope);
+        }
+
+        /// <summary>
+        /// Evaluates FEEL simple unary tests in the selected dialect.
+        /// </summary>
+        public bool EvaluateSimpleUnaryTests(string expression, object inputValue, FeelEvaluationContext evalContext,
+            FeelDialect dialect, FeelScope scope = null)
+        {
             var ast = ParseSimpleUnaryTests(expression, scope);
             evalContext.InputValue = inputValue;
-            var evaluator = new FeelEvaluator(evalContext, ResolveFunctionCall);
+            var evaluator = new FeelEvaluator(evalContext, BuildFunctionResolver(evalContext, dialect), dialect);
             return evaluator.EvaluateAsUnaryTest(ast);
         }
 
@@ -95,11 +118,24 @@ namespace ScratchyDisk.DmnEngine.Feel
         {
             if (ast == null) throw new ArgumentNullException(nameof(ast));
             if (evalContext == null) throw new ArgumentNullException(nameof(evalContext));
-            if (dialect == FeelDialect.BFeel)
-                throw new NotSupportedException("B-FEEL evaluation is not implemented. Supported dialect: FEEL.");
 
-            var evaluator = new FeelEvaluator(evalContext, ResolveFunctionCall);
+            var evaluator = new FeelEvaluator(evalContext, BuildFunctionResolver(evalContext, dialect), dialect);
             return evaluator.Evaluate(ast);
+        }
+
+        /// <summary>
+        /// Builds the built-in function resolver for the selected dialect.
+        /// B-FEEL needs the evaluation context so it can collect warnings.
+        /// </summary>
+        private Func<string, object[], object> BuildFunctionResolver(FeelEvaluationContext evalContext,
+            FeelDialect dialect)
+        {
+            if (dialect == FeelDialect.BFeel)
+            {
+                return (name, args) => FeelBuiltInFunctions.Resolve(name, args, FeelDialect.BFeel,
+                    evalContext.WarningSink);
+            }
+            return ResolveFunctionCall;
         }
 
         /// <summary>

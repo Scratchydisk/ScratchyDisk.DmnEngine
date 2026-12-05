@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
+using ScratchyDisk.DmnEngine.Feel;
 using ScratchyDisk.DmnEngine.Feel.Eval;
 using ScratchyDisk.DmnEngine.Feel.Types;
 using ScratchyDisk.DmnEngine.Utils;
@@ -38,6 +39,34 @@ namespace ScratchyDisk.DmnEngine.Feel.Functions
             if (Functions.TryGetValue(name, out var fn))
                 return fn.Invoke(args);
             return null;
+        }
+
+        /// <summary>
+        /// Resolves a built-in function call in the selected FEEL dialect. In
+        /// B-FEEL mode a null result from a typed function is replaced by the
+        /// type-specific default from DMN 1.6 section 11, and the numeric list
+        /// functions ignore non-numeric items.
+        /// </summary>
+        public static object Resolve(string name, object[] args, FeelDialect dialect,
+            ICollection<string> warnings = null)
+        {
+            if (dialect != FeelDialect.BFeel) return Resolve(name, args);
+
+            // The one-argument constructor forms used by the B-FEEL examples are
+            // not part of the FEEL built-in signatures, so they are handled here
+            // rather than in the shared registry.
+            if (name is "days and time duration" or "years and months duration" && args?.Length == 1)
+            {
+                var parsed = ParseDuration(ArgString(args, 0) ?? "");
+                if (name == "days and time duration")
+                    return parsed is TimeSpan daysAndTime ? daysAndTime : ApplyBFeelDefault(name, null, warnings);
+                return parsed is FeelYmDuration yearsAndMonths
+                    ? yearsAndMonths
+                    : ApplyBFeelDefault(name, null, warnings);
+            }
+
+            var result = Resolve(name, BFeelArguments(name, args));
+            return ApplyBFeelDefault(name, result, warnings);
         }
 
         /// <summary>
@@ -131,6 +160,26 @@ namespace ScratchyDisk.DmnEngine.Feel.Functions
             return fn.Invoke(positional);
         }
 
+        /// <summary>
+        /// Resolves a built-in call with named arguments in the selected FEEL
+        /// dialect. B-FEEL applies the same defaults as the positional form.
+        /// </summary>
+        public static object ResolveNamed(string name, IDictionary<string, object> namedArgs, FeelDialect dialect,
+            ICollection<string> warnings = null)
+        {
+            if (dialect != FeelDialect.BFeel) return ResolveNamed(name, namedArgs);
+
+            if (name is "days and time duration" or "years and months duration"
+                && namedArgs != null && namedArgs.Count == 1 && namedArgs.TryGetValue("from", out var from))
+            {
+                return Resolve(name, new[] { from }, dialect, warnings);
+            }
+
+            var adjusted = BFeelNamedArguments(name, namedArgs);
+            var result = ResolveNamed(name, adjusted);
+            return ApplyBFeelDefault(name, result, warnings);
+        }
+
         private static bool IsAcceptedArgumentName(string function, string key, IReadOnlyList<string> parameters)
         {
             if (parameters.Contains(key)) return true;
@@ -138,6 +187,166 @@ namespace ScratchyDisk.DmnEngine.Feel.Functions
             if (function == "list replace" && key == "match") return true;
             if (function == "date and time" && key is "date" or "timezone") return true;
             return false;
+        }
+
+        /// <summary>
+        /// Functions whose list argument ignores non-numeric items in B-FEEL.
+        /// </summary>
+        private static readonly HashSet<string> BFeelNumericListFunctions = new(StringComparer.Ordinal)
+        {
+            "sum", "mean", "median", "product", "stddev", "mode"
+        };
+
+        /// <summary>
+        /// Result type used when a B-FEEL built-in returns null. Functions that
+        /// are not listed keep null: their null represents missing data rather
+        /// than an error (for example get value() on an absent key).
+        /// </summary>
+        private static readonly Dictionary<string, FeelDefaultKind> BFeelDefaults = new(StringComparer.Ordinal)
+        {
+            // Boolean results.
+            ["contains"] = FeelDefaultKind.Boolean,
+            ["starts with"] = FeelDefaultKind.Boolean,
+            ["ends with"] = FeelDefaultKind.Boolean,
+            ["matches"] = FeelDefaultKind.Boolean,
+            ["list contains"] = FeelDefaultKind.Boolean,
+            ["all"] = FeelDefaultKind.Boolean,
+            ["any"] = FeelDefaultKind.Boolean,
+            ["not"] = FeelDefaultKind.Boolean,
+            ["is"] = FeelDefaultKind.Boolean,
+            ["odd"] = FeelDefaultKind.Boolean,
+            ["even"] = FeelDefaultKind.Boolean,
+            ["before"] = FeelDefaultKind.Boolean,
+            ["after"] = FeelDefaultKind.Boolean,
+            ["meets"] = FeelDefaultKind.Boolean,
+            ["met by"] = FeelDefaultKind.Boolean,
+            ["overlaps"] = FeelDefaultKind.Boolean,
+            ["overlaps before"] = FeelDefaultKind.Boolean,
+            ["overlaps after"] = FeelDefaultKind.Boolean,
+            ["includes"] = FeelDefaultKind.Boolean,
+            ["during"] = FeelDefaultKind.Boolean,
+            ["starts"] = FeelDefaultKind.Boolean,
+            ["started by"] = FeelDefaultKind.Boolean,
+            ["finishes"] = FeelDefaultKind.Boolean,
+            ["finished by"] = FeelDefaultKind.Boolean,
+            ["coincides"] = FeelDefaultKind.Boolean,
+
+            // Numeric results.
+            ["string length"] = FeelDefaultKind.Number,
+            ["decimal"] = FeelDefaultKind.Number,
+            ["floor"] = FeelDefaultKind.Number,
+            ["ceiling"] = FeelDefaultKind.Number,
+            ["round up"] = FeelDefaultKind.Number,
+            ["round down"] = FeelDefaultKind.Number,
+            ["round half up"] = FeelDefaultKind.Number,
+            ["round half down"] = FeelDefaultKind.Number,
+            ["abs"] = FeelDefaultKind.Number,
+            ["modulo"] = FeelDefaultKind.Number,
+            ["sqrt"] = FeelDefaultKind.Number,
+            ["log"] = FeelDefaultKind.Number,
+            ["exp"] = FeelDefaultKind.Number,
+            ["count"] = FeelDefaultKind.Number,
+            ["sum"] = FeelDefaultKind.Number,
+            ["mean"] = FeelDefaultKind.Number,
+            ["median"] = FeelDefaultKind.Number,
+            ["product"] = FeelDefaultKind.Number,
+            ["stddev"] = FeelDefaultKind.Number,
+            ["index of"] = FeelDefaultKind.Number,
+            ["day of year"] = FeelDefaultKind.Number,
+            ["month of year"] = FeelDefaultKind.Number,
+            ["week of year"] = FeelDefaultKind.Number,
+            ["number"] = FeelDefaultKind.Number,
+
+            // String results.
+            ["substring"] = FeelDefaultKind.String,
+            ["lower case"] = FeelDefaultKind.String,
+            ["lowercase"] = FeelDefaultKind.String,
+            ["upper case"] = FeelDefaultKind.String,
+            ["substring before"] = FeelDefaultKind.String,
+            ["substring after"] = FeelDefaultKind.String,
+            ["replace"] = FeelDefaultKind.String,
+            ["string join"] = FeelDefaultKind.String,
+            ["string"] = FeelDefaultKind.String,
+            ["day of week"] = FeelDefaultKind.String,
+            ["type"] = FeelDefaultKind.String,
+
+            // Temporal results.
+            ["date and time"] = FeelDefaultKind.DateTime,
+            ["now"] = FeelDefaultKind.DateTime,
+            ["date"] = FeelDefaultKind.Date,
+            ["today"] = FeelDefaultKind.Date,
+            ["time"] = FeelDefaultKind.Time,
+            ["duration"] = FeelDefaultKind.YearsMonthsDuration,
+            ["years and months duration"] = FeelDefaultKind.YearsMonthsDuration,
+            ["days and time duration"] = FeelDefaultKind.DaysTimeDuration,
+
+            // Collection and range results.
+            ["split"] = FeelDefaultKind.Collection,
+            ["sublist"] = FeelDefaultKind.Collection,
+            ["append"] = FeelDefaultKind.Collection,
+            ["concatenate"] = FeelDefaultKind.Collection,
+            ["insert before"] = FeelDefaultKind.Collection,
+            ["remove"] = FeelDefaultKind.Collection,
+            ["list replace"] = FeelDefaultKind.Collection,
+            ["reverse"] = FeelDefaultKind.Collection,
+            ["union"] = FeelDefaultKind.Collection,
+            ["distinct values"] = FeelDefaultKind.Collection,
+            ["flatten"] = FeelDefaultKind.Collection,
+            ["mode"] = FeelDefaultKind.Collection,
+            ["sort"] = FeelDefaultKind.Collection,
+            ["get entries"] = FeelDefaultKind.Collection,
+            ["range"] = FeelDefaultKind.Range
+        };
+
+        private static object[] BFeelArguments(string name, object[] args)
+        {
+            if (!BFeelNumericListFunctions.Contains(name) || args == null) return args;
+
+            if (args.Length == 1 && args[0] is List<object> list)
+                return new object[] { list.Where(FeelValueComparer.IsNumeric).ToList() };
+
+            if (args.Length > 0 && args.All(arg => arg is not List<object>))
+                return args.Where(FeelValueComparer.IsNumeric).ToArray();
+
+            return args;
+        }
+
+        private static IDictionary<string, object> BFeelNamedArguments(string name,
+            IDictionary<string, object> namedArgs)
+        {
+            if (!BFeelNumericListFunctions.Contains(name) || namedArgs == null) return namedArgs;
+            if (!namedArgs.TryGetValue("list", out var value) || value is not List<object> list) return namedArgs;
+
+            var adjusted = new Dictionary<string, object>(namedArgs);
+            adjusted["list"] = list.Where(FeelValueComparer.IsNumeric).ToList();
+            return adjusted;
+        }
+
+        private static object ApplyBFeelDefault(string name, object result, ICollection<string> warnings)
+        {
+            if (result != null) return result;
+            if (!BFeelDefaults.TryGetValue(name, out var kind)) return null;
+
+            warnings?.Add($"B-FEEL: {name}() failed; using the {KindName(kind)} default.");
+            return FeelBFeelSemantics.Default(kind);
+        }
+
+        private static string KindName(FeelDefaultKind kind)
+        {
+            return kind switch
+            {
+                FeelDefaultKind.Boolean => "boolean",
+                FeelDefaultKind.Number => "number",
+                FeelDefaultKind.String => "string",
+                FeelDefaultKind.DateTime => "date and time",
+                FeelDefaultKind.Date => "date",
+                FeelDefaultKind.Time => "time",
+                FeelDefaultKind.YearsMonthsDuration => "years and months duration",
+                FeelDefaultKind.DaysTimeDuration => "days and time duration",
+                FeelDefaultKind.Collection => "collection",
+                FeelDefaultKind.Range => "range",
+                _ => "type"
+            };
         }
 
         /// <summary>
@@ -193,6 +402,32 @@ namespace ScratchyDisk.DmnEngine.Feel.Functions
                     throw new FeelEvaluationException(
                         $"Function '{name}' expects at most {maxArgs} argument(s) but got {args.Length}");
                 return fn.Invoke(args);
+            });
+        }
+
+        /// <summary>
+        /// Gets a built-in function as a first-class FEEL value in the selected
+        /// dialect. B-FEEL applies its defaults and numeric-list filtering when
+        /// the returned function is invoked.
+        /// </summary>
+        public static FeelFunction GetFunctionValue(string name, FeelDialect dialect,
+            ICollection<string> warnings = null)
+        {
+            if (dialect != FeelDialect.BFeel) return GetFunctionValue(name);
+            if (!Functions.TryGetValue(name, out var fn)) return null;
+
+            var maxArgs = VariadicFunctions.Contains(name)
+                ? int.MaxValue
+                : MaxArity.TryGetValue(name, out var declared)
+                    ? declared
+                    : fn.ParameterNames.Count;
+
+            return new FeelFunction(fn.Name, fn.ParameterNames, args =>
+            {
+                if (args.Length > maxArgs)
+                    throw new FeelEvaluationException(
+                        $"Function '{name}' expects at most {maxArgs} argument(s) but got {args.Length}");
+                return Resolve(name, args, dialect, warnings);
             });
         }
 

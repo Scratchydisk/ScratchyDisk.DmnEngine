@@ -177,8 +177,11 @@ namespace ScratchyDisk.DmnEngine.Engine.Definition
             var language = expression.Language.Trim();
             if (DmnExpressionLanguage.IsBFeel(language))
             {
+                if (DmnExpressionLanguage.IsDmn16BFeel(language)) return;
+
                 throw Logger.Fatal<DmnParserException>(
-                    $"B-FEEL expression language is not supported: {language}. Supported expression language: FEEL.");
+                    $"B-FEEL expression language is not supported for this DMN version: {language}. " +
+                    $"Use the DMN 1.6 B-FEEL URI: {DmnExpressionLanguage.BFeel}.");
             }
             if (string.Equals(language, DmnExpressionLanguage.Onnx, StringComparison.OrdinalIgnoreCase))
             {

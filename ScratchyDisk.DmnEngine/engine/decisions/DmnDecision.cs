@@ -130,7 +130,9 @@ namespace ScratchyDisk.DmnEngine.Engine.Decisions
 
             DmnDecisionResult result;
             var previousAliases = context.CurrentNameAliases;
+            var previousDecisionName = context.CurrentDecisionName;
             context.CurrentNameAliases = NameAliases ?? previousAliases;
+            context.CurrentDecisionName = Name;
             try
             {
                 result = Evaluate(context, executionId);
@@ -150,6 +152,7 @@ namespace ScratchyDisk.DmnEngine.Engine.Decisions
             finally
             {
                 context.CurrentNameAliases = previousAliases;
+                context.CurrentDecisionName = previousDecisionName;
             }
             context.UpdateDecisionAlias(this, result);
             context.CreateSnapshot(this, result);

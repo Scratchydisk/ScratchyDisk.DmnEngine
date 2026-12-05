@@ -19,19 +19,24 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
     {
         private readonly FeelEvaluationContext context;
         private readonly Func<string, object[], object> functionResolver;
+        private readonly FeelDialect dialect;
 
         /// <summary>
-        /// Creates a new evaluator with the given evaluation context and function resolver.
+        /// Creates a new evaluator with the given evaluation context, function resolver
+        /// and FEEL dialect.
         /// </summary>
         /// <param name="context">The evaluation context with variables</param>
         /// <param name="functionResolver">
         /// Callback to resolve function calls by name. Takes function name and arguments,
         /// returns the result. If null, only user-defined (lambda) functions work.
         /// </param>
-        public FeelEvaluator(FeelEvaluationContext context, Func<string, object[], object> functionResolver = null)
+        /// <param name="dialect">The FEEL dialect to evaluate. Defaults to FEEL.</param>
+        public FeelEvaluator(FeelEvaluationContext context, Func<string, object[], object> functionResolver = null,
+            FeelDialect dialect = FeelDialect.Feel)
         {
             this.context = context ?? throw new ArgumentNullException(nameof(context));
             this.functionResolver = functionResolver;
+            this.dialect = dialect;
         }
 
         /// <summary>
@@ -158,7 +163,7 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
 
             // Built-in functions are first-class values: they can be passed as
             // arguments to other functions.
-            return FeelBuiltInFunctions.GetFunctionValue(name);
+            return FeelBuiltInFunctions.GetFunctionValue(name, dialect, context.WarningSink);
         }
 
         private object ResolveQualifiedName(QualifiedNameNode qn)
@@ -319,14 +324,22 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
             var left = Evaluate(bin.Left);
             var right = Evaluate(bin.Right);
 
+            var feelResult = EvalFeelBinaryOp(bin.Op, left, right);
+            if (feelResult != null || dialect != FeelDialect.BFeel) return feelResult;
+
+            return EvalBFeelBinaryOp(bin.Op, left, right);
+        }
+
+        private static object EvalFeelBinaryOp(BinaryOperator op, object left, object right)
+        {
             // For Add: skip null propagation — EvalAdd handles null for string concat compat
-            if (bin.Op == BinaryOperator.Add)
+            if (op == BinaryOperator.Add)
                 return EvalAdd(left, right);
 
             // Null propagation for all other operations
             if (left == null || right == null) return null;
 
-            return bin.Op switch
+            return op switch
             {
                 BinaryOperator.Sub => EvalSub(left, right),
                 BinaryOperator.Mul => EvalMul(left, right),
@@ -336,6 +349,202 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
                 _ => null
             };
         }
+
+        private object EvalBFeelBinaryOp(BinaryOperator op, object left, object right)
+        {
+            return op switch
+            {
+                BinaryOperator.Add => EvalBFeelAdd(left, right),
+                BinaryOperator.Sub => EvalBFeelSub(left, right),
+                BinaryOperator.Mul => EvalBFeelMul(left, right),
+                BinaryOperator.Div => EvalBFeelDiv(left, right),
+                BinaryOperator.Mod => EvalBFeelMod(left, right),
+                BinaryOperator.Exp => EvalBFeelExp(left, right),
+                _ => null
+            };
+        }
+
+        private object EvalBFeelAdd(object left, object right)
+        {
+            // DMN 1.6 section 11.9: string first, then number, then temporal
+            // and duration types convert the other operand.
+            if (left is string || right is string)
+            {
+                if (left is not string || right is not string)
+                    WarnBFeelCoercion("addition", left, right);
+                return FeelBFeelSemantics.String(left) + FeelBFeelSemantics.String(right);
+            }
+
+            if (FeelValueComparer.IsNumeric(left) || FeelValueComparer.IsNumeric(right))
+            {
+                if (!FeelValueComparer.IsNumeric(left) || !FeelValueComparer.IsNumeric(right))
+                    WarnBFeelCoercion("addition", left, right);
+                return FeelBFeelSemantics.Number(left) + FeelBFeelSemantics.Number(right);
+            }
+
+            if (IsTemporalOrDuration(left) || IsTemporalOrDuration(right))
+            {
+                if (!IsTemporalOrDuration(left) || !IsTemporalOrDuration(right))
+                    WarnBFeelCoercion("addition", left, right);
+                var l = IsTemporalOrDuration(left)
+                    ? left
+                    : FeelBFeelSemantics.Duration(left, PreferYearsMonths(right));
+                var r = IsTemporalOrDuration(right)
+                    ? right
+                    : FeelBFeelSemantics.Duration(right, PreferYearsMonths(left));
+                return EvalAdd(l, r);
+            }
+
+            return null;
+        }
+
+        private object EvalBFeelSub(object left, object right)
+        {
+            if (left is string || right is string)
+            {
+                if (left is not string || right is not string)
+                    WarnBFeelCoercion("subtraction", left, right);
+                return "";
+            }
+
+            if (FeelValueComparer.IsNumeric(left) || FeelValueComparer.IsNumeric(right))
+            {
+                if (!FeelValueComparer.IsNumeric(left) || !FeelValueComparer.IsNumeric(right))
+                    WarnBFeelCoercion("subtraction", left, right);
+                return FeelBFeelSemantics.Number(left) - FeelBFeelSemantics.Number(right);
+            }
+
+            if (IsTemporalOrDuration(left) || IsTemporalOrDuration(right))
+            {
+                if (!IsTemporalOrDuration(left) || !IsTemporalOrDuration(right))
+                    WarnBFeelCoercion("subtraction", left, right);
+                var l = IsTemporalOrDuration(left)
+                    ? left
+                    : FeelBFeelSemantics.Duration(left, PreferYearsMonths(right));
+                var r = IsTemporalOrDuration(right)
+                    ? right
+                    : FeelBFeelSemantics.Duration(right, PreferYearsMonths(left));
+                return EvalSub(l, r);
+            }
+
+            return null;
+        }
+
+        private object EvalBFeelMul(object left, object right)
+        {
+            if (FeelValueComparer.IsNumeric(left) || FeelValueComparer.IsNumeric(right))
+            {
+                if (!FeelValueComparer.IsNumeric(left) || !FeelValueComparer.IsNumeric(right))
+                    WarnBFeelCoercion("multiplication", left, right);
+                return FeelBFeelSemantics.Number(left) * FeelBFeelSemantics.Number(right);
+            }
+
+            if (left is FeelYmDuration || right is FeelYmDuration)
+            {
+                if (left is not FeelYmDuration || right is not FeelYmDuration)
+                    WarnBFeelCoercion("multiplication", left, right);
+                var duration = left is FeelYmDuration ? (FeelYmDuration)left : (FeelYmDuration)right;
+                var factor = FeelBFeelSemantics.Number(left is FeelYmDuration ? right : left);
+                return MultiplyYmDuration(duration, factor);
+            }
+
+            if (left is TimeSpan || right is TimeSpan)
+            {
+                if (left is not TimeSpan || right is not TimeSpan)
+                    WarnBFeelCoercion("multiplication", left, right);
+                var duration = left is TimeSpan ? (TimeSpan)left : (TimeSpan)right;
+                var factor = FeelBFeelSemantics.Number(left is TimeSpan ? right : left);
+                return TimeSpan.FromTicks((long)(duration.Ticks * (double)factor));
+            }
+
+            return null;
+        }
+
+        private object EvalBFeelDiv(object left, object right)
+        {
+            if (FeelValueComparer.IsNumeric(left) || FeelValueComparer.IsNumeric(right))
+            {
+                if (!FeelValueComparer.IsNumeric(left) || !FeelValueComparer.IsNumeric(right))
+                    WarnBFeelCoercion("division", left, right);
+                var divisor = FeelBFeelSemantics.Number(right);
+                if (divisor == 0m)
+                {
+                    context.AddWarning("B-FEEL: division by zero; using the number default 0.");
+                    return 0m;
+                }
+                return FeelBFeelSemantics.Number(left) / divisor;
+            }
+
+            if (left is FeelYmDuration || right is FeelYmDuration)
+            {
+                if (left is not FeelYmDuration || right is not FeelYmDuration)
+                    WarnBFeelCoercion("division", left, right);
+                var duration = left is FeelYmDuration ? (FeelYmDuration)left : (FeelYmDuration)right;
+                var divisor = FeelBFeelSemantics.Number(left is FeelYmDuration ? right : left);
+                if (divisor == 0m)
+                {
+                    context.AddWarning("B-FEEL: division by zero; using a zero duration.");
+                    return new FeelYmDuration(0);
+                }
+                return DivideYmDuration(duration, divisor);
+            }
+
+            if (left is TimeSpan || right is TimeSpan)
+            {
+                if (left is not TimeSpan || right is not TimeSpan)
+                    WarnBFeelCoercion("division", left, right);
+                var duration = left is TimeSpan ? (TimeSpan)left : (TimeSpan)right;
+                var divisor = FeelBFeelSemantics.Number(left is TimeSpan ? right : left);
+                if (divisor == 0m)
+                {
+                    context.AddWarning("B-FEEL: division by zero; using a zero duration.");
+                    return TimeSpan.Zero;
+                }
+                return TimeSpan.FromTicks((long)(duration.Ticks / (double)divisor));
+            }
+
+            return null;
+        }
+
+        private object EvalBFeelMod(object left, object right)
+        {
+            if (!FeelValueComparer.IsNumeric(left) || !FeelValueComparer.IsNumeric(right))
+                WarnBFeelCoercion("modulo", left, right);
+            var divisor = FeelBFeelSemantics.Number(right);
+            if (divisor == 0m)
+            {
+                context.AddWarning("B-FEEL: modulo by zero; using the number default 0.");
+                return 0m;
+            }
+            return FeelBFeelSemantics.Number(left) % divisor;
+        }
+
+        private object EvalBFeelExp(object left, object right)
+        {
+            if (!FeelValueComparer.IsNumeric(left) || !FeelValueComparer.IsNumeric(right))
+                WarnBFeelCoercion("exponentiation", left, right);
+            var result = Math.Pow((double)FeelBFeelSemantics.Number(left),
+                (double)FeelBFeelSemantics.Number(right));
+            if (double.IsNaN(result) || double.IsInfinity(result))
+            {
+                context.AddWarning("B-FEEL: exponentiation failed; using the number default 0.");
+                return 0m;
+            }
+            return (decimal)result;
+        }
+
+        private void WarnBFeelCoercion(string operation, object left, object right)
+        {
+            context.AddWarning(
+                $"B-FEEL: {operation} coerced {TypeName(left)} and {TypeName(right)} operands.");
+        }
+
+        private static bool IsTemporalOrDuration(object value) =>
+            value is DateOnly or DateTimeOffset or FeelTime or TimeSpan or FeelYmDuration
+                or FeelExpandedDate or FeelExpandedDateTime or FeelDateTime;
+
+        private static bool PreferYearsMonths(object value) =>
+            value is not TimeSpan && value is not FeelTime;
 
         private static object EvalAdd(object left, object right)
         {
@@ -586,13 +795,24 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
         private object EvalUnaryMinus(UnaryMinus neg)
         {
             var operand = Evaluate(neg.Operand);
-            if (operand == null) return null;
+            if (operand == null)
+            {
+                if (dialect != FeelDialect.BFeel) return null;
+                context.AddWarning("B-FEEL: unary minus of null; using the number default 0.");
+                return 0m;
+            }
             if (FeelValueComparer.IsNumeric(operand))
                 return -FeelValueComparer.ToDecimal(operand);
             if (operand is TimeSpan ts)
                 return -ts;
             if (operand is FeelYmDuration ym)
                 return -ym;
+
+            if (dialect == FeelDialect.BFeel)
+            {
+                context.AddWarning("B-FEEL: unary minus of a non-number; using the number default 0.");
+                return 0m;
+            }
             return null;
         }
 
@@ -600,6 +820,12 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
         {
             var operand = Evaluate(not.Operand);
             var b = FeelValueComparer.ToBool(operand);
+            if (b == null)
+            {
+                // The B-FEEL default for not() with an incompatible operand is
+                // false, not the negation of a coerced false.
+                return BFeelBoolean(null, false, "B-FEEL: non-boolean operand in not(); using false.");
+            }
             return FeelValueComparer.FeelNot(b);
         }
 
@@ -612,12 +838,15 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
             var right = Evaluate(cmp.Right);
 
             if (cmp.Op == ComparisonOperator.Eq)
-                return FeelValueComparer.FeelEqual(left, right);
+                return BFeelBoolean(FeelValueComparer.FeelEqual(left, right), false,
+                    "B-FEEL: incomparable values in =; using false.");
             if (cmp.Op == ComparisonOperator.Neq)
-                return FeelValueComparer.FeelNot(FeelValueComparer.FeelEqual(left, right));
+                return BFeelBoolean(FeelValueComparer.FeelNot(FeelValueComparer.FeelEqual(left, right)), true,
+                    "B-FEEL: incomparable values in !=; using true.");
 
             var cmpResult = FeelValueComparer.Compare(left, right);
-            if (cmpResult == null) return null;
+            if (cmpResult == null)
+                return BFeelBoolean(null, false, "B-FEEL: incomparable values; using false.");
 
             return cmp.Op switch
             {
@@ -629,17 +858,31 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
             };
         }
 
+        /// <summary>
+        /// Returns a B-FEEL boolean result, substituting the documented default
+        /// when FEEL would return null. In FEEL mode the null is preserved.
+        /// </summary>
+        private object BFeelBoolean(bool? value, bool defaultValue, string warning)
+        {
+            if (value.HasValue) return value.Value;
+            if (dialect != FeelDialect.BFeel) return null;
+            context.AddWarning(warning);
+            return defaultValue;
+        }
+
         private object EvalBetween(Between bet)
         {
             var value = Evaluate(bet.Value);
             var low = Evaluate(bet.Low);
             var high = Evaluate(bet.High);
 
-            if (value == null || low == null || high == null) return null;
+            if (value == null || low == null || high == null)
+                return BFeelBoolean(null, false, "B-FEEL: between with a null operand; using false.");
 
             var cmpLow = FeelValueComparer.Compare(value, low);
             var cmpHigh = FeelValueComparer.Compare(value, high);
-            if (cmpLow == null || cmpHigh == null) return null;
+            if (cmpLow == null || cmpHigh == null)
+                return BFeelBoolean(null, false, "B-FEEL: between with incomparable values; using false.");
 
             return cmpLow >= 0 && cmpHigh <= 0;
         }
@@ -662,11 +905,18 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
                 }
 
                 if (unaryTests.IsNegated)
-                    return any == null ? null : !any.Value;
-                return any;
+                    return any == null
+                        ? BFeelBoolean(null, false, "B-FEEL: in with a null test; using false.")
+                        : !any.Value;
+                return any == null
+                    ? BFeelBoolean(null, false, "B-FEEL: in with a null test; using false.")
+                    : any.Value;
             }
 
-            return EvaluateInTest(inNode.Tests, value);
+            var result = EvaluateInTest(inNode.Tests, value);
+            return result == null
+                ? BFeelBoolean(null, false, "B-FEEL: in with a null test; using false.")
+                : result.Value;
         }
 
         /// <summary>
@@ -818,6 +1068,24 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
 
         private object EvalConjunction(Conjunction conj)
         {
+            if (dialect == FeelDialect.BFeel)
+            {
+                var bFeelResult = true;
+                foreach (var operand in conj.Operands)
+                {
+                    var val = Evaluate(operand);
+                    var b = FeelValueComparer.ToBool(val);
+                    if (b == null)
+                    {
+                        context.AddWarning("B-FEEL: non-boolean operand in and; using false.");
+                        b = false;
+                    }
+                    bFeelResult = bFeelResult && b.Value;
+                    if (!bFeelResult) return false;
+                }
+                return bFeelResult;
+            }
+
             bool? result = true;
             foreach (var operand in conj.Operands)
             {
@@ -831,6 +1099,24 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
 
         private object EvalDisjunction(Disjunction disj)
         {
+            if (dialect == FeelDialect.BFeel)
+            {
+                var bFeelResult = false;
+                foreach (var operand in disj.Operands)
+                {
+                    var val = Evaluate(operand);
+                    var b = FeelValueComparer.ToBool(val);
+                    if (b == null)
+                    {
+                        context.AddWarning("B-FEEL: non-boolean operand in or; using false.");
+                        b = false;
+                    }
+                    bFeelResult = bFeelResult || b.Value;
+                    if (bFeelResult) return true;
+                }
+                return bFeelResult;
+            }
+
             bool? result = false;
             foreach (var operand in disj.Operands)
             {
@@ -872,14 +1158,14 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
 
                 // FEEL exposes the results accumulated so far as "partial".
                 scope.SetVariable("partial", new List<object>(results));
-                results.Add(new FeelEvaluator(scope, functionResolver).Evaluate(returnExpr));
+                results.Add(new FeelEvaluator(scope, functionResolver, dialect).Evaluate(returnExpr));
                 return true;
             }
 
             var iteration = iterations[iterationIndex];
-            var scopeEvaluator = new FeelEvaluator(scope, functionResolver);
+            var scopeEvaluator = new FeelEvaluator(scope, functionResolver, dialect);
             var childScope = scope.CreateChildScope();
-            var childEvaluator = new FeelEvaluator(childScope, functionResolver);
+            var childEvaluator = new FeelEvaluator(childScope, functionResolver, dialect);
 
             if (iteration.RangeEnd != null)
             {
@@ -941,7 +1227,7 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
         {
             if (iterationIndex >= iterations.Count)
             {
-                var childEval = new FeelEvaluator(scope, functionResolver);
+                var childEval = new FeelEvaluator(scope, functionResolver, dialect);
                 var result = childEval.Evaluate(satisfies);
                 var b = FeelValueComparer.ToBool(result);
                 FeelIteration.EnsureWithinLimit(results.Count + 1, "quantified result");
@@ -951,7 +1237,7 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
 
             var iteration = iterations[iterationIndex];
             var childScope = scope.CreateChildScope();
-            var childEval2 = new FeelEvaluator(childScope, functionResolver);
+            var childEval2 = new FeelEvaluator(childScope, functionResolver, dialect);
 
             var listVal = childEval2.Evaluate(iteration.ListExpression);
 
@@ -991,7 +1277,7 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
             object resultValue = null;
             var hasResultEntry = false;
             var childScope = context.CreateChildScope();
-            var childEval = new FeelEvaluator(childScope, functionResolver);
+            var childEval = new FeelEvaluator(childScope, functionResolver, dialect);
 
             foreach (var entry in ctx.Entries)
             {
@@ -1053,7 +1339,7 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
                     foreach (var entry in ctx)
                         childScope.SetVariable(entry.Key, entry.Value);
                 }
-                var childEval = new FeelEvaluator(childScope, functionResolver);
+                var childEval = new FeelEvaluator(childScope, functionResolver, dialect);
                 var filterVal = childEval.Evaluate(filterExpr);
 
                 // Numeric filter result selects by index
@@ -1152,7 +1438,7 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
                     {
                         childScope.SetVariable(fd.Parameters[i], i < args.Length ? args[i] : null);
                     }
-                    var childEval = new FeelEvaluator(childScope, closureResolver);
+                    var childEval = new FeelEvaluator(childScope, closureResolver, dialect);
                     return childEval.Evaluate(fd.Body);
                 },
                 fd.ParameterTypes,
@@ -1253,7 +1539,7 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
             if (nfi.Function is NameNode builtInName
                 && !context.TryGetVariable(builtInName.Name, out _)
                 && FeelBuiltInFunctions.HasFunction(builtInName.Name))
-                return FeelBuiltInFunctions.ResolveNamed(builtInName.Name, namedArgs);
+                return FeelBuiltInFunctions.ResolveNamed(builtInName.Name, namedArgs, dialect, context.WarningSink);
 
             if (fnValue is FeelFunction fn)
                 return fn.InvokeNamed(namedArgs);

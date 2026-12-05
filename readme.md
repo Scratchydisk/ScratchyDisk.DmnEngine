@@ -42,7 +42,7 @@ See the latest changes in the [changelog](changelog.md).
 | DMN imports and multi-model folders (`DmnModelSet`) | Supported |
 | Declared FEEL type conformance at decision, parameter and result boundaries | Supported |
 | OMG DMN TCK (pinned snapshot, committed baseline) | 3,419 of 3,437 cases; remaining 18 need external Java classes |
-| B-FEEL dialect | Detection and fail-fast only; full chapter 11 semantics deferred ([details](docs/feel-vs-b-feel.md)) |
+| B-FEEL dialect (DMN 1.6) | Supported, including two-valued logic, typed defaults and arithmetic coercion; DMN 1.7 Beta dialect support is deferred ([details](docs/feel-vs-b-feel.md)) |
 | ONNX external functions | Deferred (optional for Level 3 conformance) |
 
 Canonical references:
@@ -54,7 +54,7 @@ Canonical references:
 - [B-FEEL language URI](https://www.omg.org/spec/DMN/20240513/B-FEEL/)
 - [Conformance test policy](docs/conformance-test-policy.md)
 
-B-FEEL models are rejected with a clear unsupported-language error rather than being silently evaluated as FEEL. ONNX is optional for DMN 1.6 Level 3 conformance and is not implemented.
+DMN 1.6 B-FEEL models are evaluated with the chapter 11 semantics. A later B-FEEL URI is rejected with a clear version error rather than being silently evaluated with DMN 1.6 semantics. ONNX is optional for DMN 1.6 Level 3 conformance and is not implemented.
 
 The full boxed-expression vocabulary, the XML/FEEL distinction and what the common editors expose are described in [Boxed expressions](docs/boxed-expressions.md) and [DMN editors and boxed expressions](docs/dmn-editors.md).
 

@@ -14,7 +14,7 @@ namespace ScratchyDisk.DmnEngine.Parser
         public sealed class Result
         {
             public string ExpressionLanguage { get; init; } = "FEEL";
-            public bool IsSupported => ExpressionLanguage == "FEEL";
+            public bool IsSupported { get; init; } = true;
         }
 
         public static Result Detect(string xmlContent)
@@ -46,8 +46,10 @@ namespace ScratchyDisk.DmnEngine.Parser
             }
 
             if (languages.Count == 0) return new Result();
-            if (languages.Count == 1) return new Result { ExpressionLanguage = languages.First() };
-            return new Result { ExpressionLanguage = "mixed" };
+            var supported = languages.All(language => language is "FEEL" or "B-FEEL");
+            if (languages.Count == 1)
+                return new Result { ExpressionLanguage = languages.First(), IsSupported = supported };
+            return new Result { ExpressionLanguage = "mixed", IsSupported = supported };
         }
     }
 }

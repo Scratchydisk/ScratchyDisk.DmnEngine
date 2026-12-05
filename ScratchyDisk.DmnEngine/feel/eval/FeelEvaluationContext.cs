@@ -11,6 +11,33 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
     {
         private readonly Dictionary<string, object> variables = new();
         private readonly FeelEvaluationContext parent;
+        private readonly List<string> warnings;
+
+        /// <summary>
+        /// Warnings raised while evaluating the expression, for example when a
+        /// B-FEEL error has been replaced by a type-specific default. Child
+        /// scopes share the list with their root context.
+        /// </summary>
+        public IReadOnlyList<string> Warnings => warnings;
+
+        /// <summary>
+        /// Mutable warning sink used by the evaluator. Callers should read
+        /// <see cref="Warnings"/> instead.
+        /// </summary>
+        internal ICollection<string> WarningSink => warnings;
+
+        /// <summary>
+        /// Records a non-fatal evaluation warning.
+        /// </summary>
+        public void AddWarning(string message)
+        {
+            if (!string.IsNullOrWhiteSpace(message)) warnings.Add(message);
+        }
+
+        /// <summary>
+        /// Clears collected warnings after the caller has drained them.
+        /// </summary>
+        public void ClearWarnings() => warnings.Clear();
 
         /// <summary>
         /// The implicit input value used in unary tests and filter expressions.
@@ -27,6 +54,7 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
         {
             this.parent = parent;
             InputValue = parent?.InputValue;
+            warnings = parent?.warnings ?? new List<string>();
         }
 
         /// <summary>

@@ -28,14 +28,13 @@ namespace ScratchyDisk.DmnEngine.Test.Unit
         }
 
         [TestMethod]
-        public void Dmn16_11_1_BFeelLiteralExpressionFailsFast()
+        public void Dmn16_11_1_BFeelLiteralExpressionIsAccepted()
         {
             var model = DmnParser.ParseString16(LiteralModel($" expressionLanguage=\"{BFeel}\""));
 
-            Action act = () => DmnDefinitionFactory.CreateDmnDefinition(model);
+            var definition = DmnDefinitionFactory.CreateDmnDefinition(model);
 
-            act.Should().Throw<DmnParserException>()
-                .WithMessage("*B-FEEL*FEEL*");
+            definition.Decisions.Should().ContainKey("D1");
         }
 
         [TestMethod]
@@ -59,7 +58,7 @@ namespace ScratchyDisk.DmnEngine.Test.Unit
         }
 
         [TestMethod]
-        public void Dmn16_11_1_BFeelDecisionTableInputExpressionFailsFast()
+        public void Dmn16_11_1_BFeelDecisionTableInputExpressionIsAccepted()
         {
             var xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
                       "<definitions xmlns=\"https://www.omg.org/spec/DMN/20240513/MODEL/\" id=\"def\" name=\"def\" namespace=\"http://example.com\">" +
@@ -73,18 +72,18 @@ namespace ScratchyDisk.DmnEngine.Test.Unit
                       "</decisionTable></decision></definitions>";
             var model = DmnParser.ParseString16(xml);
 
-            Action act = () => DmnDefinitionFactory.CreateDmnDefinition(model);
+            var definition = DmnDefinitionFactory.CreateDmnDefinition(model);
 
-            act.Should().Throw<DmnParserException>().WithMessage("*B-FEEL*");
+            definition.Decisions.Should().ContainKey("D1");
         }
 
         /// <summary>
         /// DMN 1.6 §13.3: definitions/@expressionLanguage is the default for every
-        /// expression in the model. A declaration inherited this way must be rejected
-        /// exactly like one written on the element itself.
+        /// expression in the model. The B-FEEL declaration must reach expressions
+        /// that do not declare a language of their own.
         /// </summary>
         [TestMethod]
-        public void Dmn16_13_3_BFeelInheritedFromDefinitionsFailsFast()
+        public void Dmn16_13_3_BFeelInheritedFromDefinitionsIsAccepted()
         {
             var xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
                       $"<definitions xmlns=\"https://www.omg.org/spec/DMN/20240513/MODEL/\" id=\"def\" name=\"def\" namespace=\"http://example.com\" expressionLanguage=\"{BFeel}\">" +
@@ -96,10 +95,9 @@ namespace ScratchyDisk.DmnEngine.Test.Unit
 
             model.ExpressionLanguage.Should().Be(BFeel);
 
-            Action act = () => DmnDefinitionFactory.CreateDmnDefinition(model);
+            var definition = DmnDefinitionFactory.CreateDmnDefinition(model);
 
-            act.Should().Throw<DmnParserException>()
-                .WithMessage("*B-FEEL*FEEL*");
+            definition.Decisions.Should().ContainKey("D1");
         }
 
         /// <summary>
@@ -125,7 +123,7 @@ namespace ScratchyDisk.DmnEngine.Test.Unit
         /// The inherited default reaches nested boxed expressions, not just decision bodies.
         /// </summary>
         [TestMethod]
-        public void Dmn16_13_3_BFeelInheritedIntoBoxedContextFailsFast()
+        public void Dmn16_13_3_BFeelInheritedIntoBoxedContextIsAccepted()
         {
             var xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
                       $"<definitions xmlns=\"https://www.omg.org/spec/DMN/20240513/MODEL/\" id=\"def\" name=\"def\" namespace=\"http://example.com\" expressionLanguage=\"{BFeel}\">" +
@@ -137,16 +135,16 @@ namespace ScratchyDisk.DmnEngine.Test.Unit
                       "</context></decision></definitions>";
             var model = DmnParser.ParseString16(xml);
 
-            Action act = () => DmnDefinitionFactory.CreateDmnDefinition(model);
+            var definition = DmnDefinitionFactory.CreateDmnDefinition(model);
 
-            act.Should().Throw<DmnParserException>().WithMessage("*B-FEEL*");
+            definition.Decisions.Should().ContainKey("D1");
         }
 
         /// <summary>
         /// The inherited default reaches business knowledge model bodies.
         /// </summary>
         [TestMethod]
-        public void Dmn16_13_3_BFeelInheritedIntoBkmFailsFast()
+        public void Dmn16_13_3_BFeelInheritedIntoBkmIsAccepted()
         {
             var xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
                       $"<definitions xmlns=\"https://www.omg.org/spec/DMN/20240513/MODEL/\" id=\"def\" name=\"def\" namespace=\"http://example.com\" expressionLanguage=\"{BFeel}\">" +
@@ -162,17 +160,18 @@ namespace ScratchyDisk.DmnEngine.Test.Unit
                       "</decision></definitions>";
             var model = DmnParser.ParseString16(xml);
 
-            Action act = () => DmnDefinitionFactory.CreateDmnDefinition(model);
+            var definition = DmnDefinitionFactory.CreateDmnDefinition(model);
 
-            act.Should().Throw<DmnParserException>().WithMessage("*B-FEEL*");
+            definition.Decisions.Should().ContainKey("D1");
         }
 
         /// <summary>
-        /// DMN 1.7 Beta 1 declares the unversioned B-FEEL URI. It must be recognised as
-        /// B-FEEL (and rejected) rather than silently falling back to FEEL.
+        /// DMN 1.7 Beta 1 declares the unversioned B-FEEL URI. A DMN 1.6 model
+        /// must use the dated 1.6 URI; the later form is rejected rather than
+        /// silently evaluated with 1.6 semantics.
         /// </summary>
         [TestMethod]
-        public void Dmn16_13_3_UnversionedBFeelUriFailsFast()
+        public void Dmn16_13_3_UnversionedBFeelUriRejectedInDmn16()
         {
             const string unversionedBFeel = "https://www.omg.org/spec/DMN/B-FEEL/";
             var xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
@@ -185,7 +184,7 @@ namespace ScratchyDisk.DmnEngine.Test.Unit
 
             Action act = () => DmnDefinitionFactory.CreateDmnDefinition(model);
 
-            act.Should().Throw<DmnParserException>().WithMessage("*B-FEEL*");
+            act.Should().Throw<DmnParserException>().WithMessage("*B-FEEL*1.6*");
         }
 
         /// <summary>
@@ -209,11 +208,11 @@ namespace ScratchyDisk.DmnEngine.Test.Unit
         }
 
         /// <summary>
-        /// An imported model keeps its own default after flattening: the importing model
-        /// must not override it, and the inherited B-FEEL declaration must still fail fast.
+        /// An imported model keeps its own B-FEEL default after flattening: the
+        /// importing model must not override it.
         /// </summary>
         [TestMethod]
-        public void Dmn16_13_3_BFeelInheritedInImportedModelFailsFast()
+        public void Dmn16_13_3_BFeelInheritedInImportedModelIsAccepted()
         {
             var directory = Path.Combine(Path.GetTempPath(), "dmn16-bfeel-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
@@ -238,9 +237,9 @@ namespace ScratchyDisk.DmnEngine.Test.Unit
 
                 var set = DmnModelSet.LoadDirectory(directory);
 
-                Action act = () => set.CreateDefinition("https://example.org/orders");
+                var definition = set.CreateDefinition("https://example.org/orders");
 
-                act.Should().Throw<DmnParserException>().WithMessage("*B-FEEL*");
+                definition.Decisions.Should().ContainKey("OrderGreeting");
             }
             finally
             {

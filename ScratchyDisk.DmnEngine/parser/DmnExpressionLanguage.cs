@@ -9,13 +9,23 @@ namespace ScratchyDisk.DmnEngine.Parser
     public static class DmnExpressionLanguage
     {
         /// <summary>
-        /// DMN 1.6 B-FEEL dialect. Optional for Level 3 conformance and not implemented by this engine.
+        /// DMN 1.6 B-FEEL dialect. Optional for Level 3 conformance and implemented
+        /// by this engine for DMN 1.6.
         /// </summary>
         public const string BFeel = "https://www.omg.org/spec/DMN/20240513/B-FEEL/";
         /// <summary>
         /// ONNX external function language. Optional for Level 3 conformance and not implemented.
         /// </summary>
         public const string Onnx = "ONNX";
+        /// <summary>
+        /// True when the language is the exact DMN 1.6 B-FEEL URI.
+        /// </summary>
+        public static bool IsDmn16BFeel(string language)
+        {
+            return !string.IsNullOrWhiteSpace(language)
+                   && string.Equals(language.Trim(), BFeel, StringComparison.OrdinalIgnoreCase);
+        }
+
         /// <summary>
         /// True when the language identifies the B-FEEL dialect. The 1.6 URI is matched
         /// exactly; later DMN versions use the same suffix with a different (or no) date,

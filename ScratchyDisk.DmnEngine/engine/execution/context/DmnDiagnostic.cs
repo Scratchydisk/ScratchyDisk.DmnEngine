@@ -1,7 +1,7 @@
 namespace ScratchyDisk.DmnEngine.Engine.Execution.Context
 {
     /// <summary>
-    /// A semantic error collected during a lenient DMN execution.
+    /// A semantic error or warning collected during a lenient DMN execution.
     /// </summary>
     public sealed class DmnDiagnostic
     {

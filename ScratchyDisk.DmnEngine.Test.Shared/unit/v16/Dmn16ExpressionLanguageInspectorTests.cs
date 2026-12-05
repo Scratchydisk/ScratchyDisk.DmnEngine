@@ -30,7 +30,7 @@ namespace ScratchyDisk.DmnEngine.Test.Unit
                 $"<definitions xmlns=\"https://www.omg.org/spec/DMN/20240513/MODEL/\"><literalExpression expressionLanguage=\"{BFeel}\"/></definitions>");
 
             result.ExpressionLanguage.Should().Be("B-FEEL");
-            result.IsSupported.Should().BeFalse();
+            result.IsSupported.Should().BeTrue();
         }
 
         [TestMethod]
@@ -50,7 +50,7 @@ namespace ScratchyDisk.DmnEngine.Test.Unit
                 "<definitions xmlns=\"https://www.omg.org/spec/DMN/20240513/MODEL/\" expressionLanguage=\"https://www.omg.org/spec/DMN/B-FEEL/\"/>");
 
             result.ExpressionLanguage.Should().Be("B-FEEL");
-            result.IsSupported.Should().BeFalse();
+            result.IsSupported.Should().BeTrue();
         }
 
         [TestMethod]
@@ -60,7 +60,7 @@ namespace ScratchyDisk.DmnEngine.Test.Unit
                 $"<definitions xmlns=\"https://www.omg.org/spec/DMN/20240513/MODEL/\"><literalExpression expressionLanguage=\"FEEL\"/><literalExpression expressionLanguage=\"{BFeel}\"/></definitions>");
 
             result.ExpressionLanguage.Should().Be("mixed");
-            result.IsSupported.Should().BeFalse();
+            result.IsSupported.Should().BeTrue();
         }
     }
 }

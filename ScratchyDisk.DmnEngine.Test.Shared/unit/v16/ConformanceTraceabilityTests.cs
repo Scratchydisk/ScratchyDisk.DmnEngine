@@ -95,7 +95,8 @@ namespace ScratchyDisk.DmnEngine.Test.Unit
                 ["IANA timezones"] = "Feel15IanaTimezoneTests",
                 ["lenient diagnostics"] = "Dmn16LenientDiagnosticsTests",
                 ["strict mode"] = "Dmn16StrictModeTests",
-                ["B-FEEL detection"] = "Dmn16BFeelDetectionTests"
+                ["B-FEEL detection"] = "Dmn16BFeelDetectionTests",
+                ["B-FEEL evaluation"] = "Dmn16BFeelEvaluationTests"
             };
 
             var present = ConformanceClasses().Select(t => t.Name).ToHashSet(StringComparer.Ordinal);

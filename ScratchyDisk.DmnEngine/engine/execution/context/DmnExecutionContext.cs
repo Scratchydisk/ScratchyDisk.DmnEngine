@@ -76,6 +76,7 @@ namespace ScratchyDisk.DmnEngine.Engine.Execution.Context
         /// </summary>
         public DmnExecutionSnapshots Snapshots { get; } = new DmnExecutionSnapshots();
         private readonly List<DmnDiagnostic> diagnostics = new();
+        private readonly object diagnosticsLock = new();
         /// <summary>
         /// Semantic errors collected during lenient execution.
         /// </summary>
@@ -84,6 +85,9 @@ namespace ScratchyDisk.DmnEngine.Engine.Execution.Context
         /// <summary>Aliases active for the decision currently being evaluated.</summary>
         internal IReadOnlyDictionary<string, string> CurrentNameAliases { get; set; } =
             new Dictionary<string, string>(StringComparer.Ordinal);
+
+        /// <summary>Name of the decision currently being evaluated.</summary>
+        internal string CurrentDecisionName { get; set; }
 
         private readonly HashSet<string> providedDecisions = new(StringComparer.Ordinal);
 
@@ -108,7 +112,27 @@ namespace ScratchyDisk.DmnEngine.Engine.Execution.Context
         /// </summary>
         internal void AddDiagnostic(string decisionName, Exception exception)
         {
-            diagnostics.Add(new DmnDiagnostic(decisionName, exception.Message, exception.GetType().Name));
+            lock (diagnosticsLock)
+            {
+                diagnostics.Add(new DmnDiagnostic(decisionName, exception.Message, exception.GetType().Name));
+            }
+        }
+
+        /// <summary>
+        /// Moves B-FEEL warnings collected on a FEEL evaluation context into the
+        /// execution diagnostics and clears the shared warning list.
+        /// </summary>
+        private void DrainFeelWarnings(FeelEvaluationContext feelContext)
+        {
+            if (feelContext == null || feelContext.Warnings.Count == 0) return;
+
+            var decisionName = CurrentDecisionName ?? "unknown";
+            lock (diagnosticsLock)
+            {
+                foreach (var warning in feelContext.Warnings)
+                    diagnostics.Add(new DmnDiagnostic(decisionName, warning, "B-FeelWarning"));
+            }
+            feelContext.ClearWarnings();
         }
 
         /// <summary>
@@ -877,7 +901,10 @@ namespace ScratchyDisk.DmnEngine.Engine.Execution.Context
 
             try
             {
-                return GetFeelEngine().Evaluate(parsedAst, scope ?? BuildFeelEvaluationContext(), dialect);
+                var evalContext = scope ?? BuildFeelEvaluationContext();
+                var result = GetFeelEngine().Evaluate(parsedAst, evalContext, dialect);
+                DrainFeelWarnings(evalContext);
+                return result;
             }
             catch (Exception exception)
             {
@@ -925,11 +952,12 @@ namespace ScratchyDisk.DmnEngine.Engine.Execution.Context
 
             try
             {
-                if (dialect == FeelDialect.BFeel)
-                    throw new NotSupportedException("B-FEEL evaluation is not implemented. Supported dialect: FEEL.");
                 var evaluator = new FeelEvaluator(evalContext,
-                    ScratchyDisk.DmnEngine.Feel.Functions.FeelBuiltInFunctions.Resolve);
-                return evaluator.EvaluateAsUnaryTest(parsedAst);
+                    (name, args) => ScratchyDisk.DmnEngine.Feel.Functions.FeelBuiltInFunctions.Resolve(
+                        name, args, dialect, evalContext.WarningSink), dialect);
+                var unaryResult = evaluator.EvaluateAsUnaryTest(parsedAst);
+                DrainFeelWarnings(evalContext);
+                return unaryResult;
             }
             catch (Exception exception)
             {
@@ -991,6 +1019,7 @@ namespace ScratchyDisk.DmnEngine.Engine.Execution.Context
             try
             {
                 result = GetFeelEngine().Evaluate(parsedAst, evalContext, dialect);
+                DrainFeelWarnings(evalContext);
             }
             catch (Exception exception)
             {
@@ -1107,10 +1136,12 @@ namespace ScratchyDisk.DmnEngine.Engine.Execution.Context
 
             try
             {
-                if (dialect == FeelDialect.BFeel)
-                    throw new NotSupportedException("B-FEEL evaluation is not implemented. Supported dialect: FEEL.");
-                var evaluator = new FeelEvaluator(evalContext, ScratchyDisk.DmnEngine.Feel.Functions.FeelBuiltInFunctions.Resolve);
-                return evaluator.EvaluateAsUnaryTest(parsedAst);
+                var evaluator = new FeelEvaluator(evalContext,
+                    (name, args) => ScratchyDisk.DmnEngine.Feel.Functions.FeelBuiltInFunctions.Resolve(
+                        name, args, dialect, evalContext.WarningSink), dialect);
+                var unaryResult = evaluator.EvaluateAsUnaryTest(parsedAst);
+                DrainFeelWarnings(evalContext);
+                return unaryResult;
             }
             catch (Exception exception)
             {
