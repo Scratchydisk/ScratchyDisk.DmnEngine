@@ -50,6 +50,13 @@ namespace ScratchyDisk.DmnEngine.Parser.Dto
             defaultNamespace: DmnParser.XmlNamespaceDmn16, root: new XmlRootAttribute(InformationRequirementElement) { Namespace = DmnParser.XmlNamespaceDmn16 });
 
         /// <summary>
+        /// Serializer used for the serialization proxy class - DMN version 1.7
+        /// </summary>
+        private static readonly XmlSerializer InformationRequirementSerializableSerializer17 = new XmlSerializer(
+            typeof(InformationRequirementSerializable), null, new Type[] { },
+            defaultNamespace: DmnParser.XmlNamespaceDmn17, root: new XmlRootAttribute(InformationRequirementElement) { Namespace = DmnParser.XmlNamespaceDmn17 });
+
+        /// <summary>
         /// Required input or decision reference
         /// </summary>
         public class InformationRequirementItem
@@ -163,6 +170,8 @@ namespace ScratchyDisk.DmnEngine.Parser.Dto
                 serializer = InformationRequirementSerializableSerializer15;
             else if (reader.NamespaceURI == DmnParser.XmlNamespaceDmn16)
                 serializer = InformationRequirementSerializableSerializer16;
+            else if (reader.NamespaceURI == DmnParser.XmlNamespaceDmn17)
+                serializer = InformationRequirementSerializableSerializer17;
             else
                 serializer = InformationRequirementSerializableSerializer13;
 

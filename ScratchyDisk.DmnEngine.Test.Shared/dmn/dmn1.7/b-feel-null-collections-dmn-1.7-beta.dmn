@@ -1,0 +1,29 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<definitions xmlns="https://www.omg.org/spec/DMN/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="defs_bfeel_null_collections" name="B-FEEL null collections" namespace="urn:dmn-fixtures:bfeel-null-collections" dmnVersion="1.7" expressionLanguage="https://www.omg.org/spec/DMN/B-FEEL/" xsi:schemaLocation="https://www.omg.org/spec/DMN/ https://www.omg.org/spec/DMN/DMN.xsd">
+  <!-- Target: DMN 1.7 Beta 1, section 11.7; OMG DMN17-112. -->
+  <!-- someNull follows the prose rule (false); the example table instead prints []. See the guide. -->
+  <decision id="decision_forNull" name="forNull">
+    <variable id="var_forNull" name="forNull"/>
+    <literalExpression id="expr_forNull">
+      <text>for x in null return x</text>
+    </literalExpression>
+  </decision>
+  <decision id="decision_someNull" name="someNull">
+    <variable id="var_someNull" name="someNull" typeRef="boolean"/>
+    <literalExpression id="expr_someNull">
+      <text>some x in null satisfies x &gt; 0</text>
+    </literalExpression>
+  </decision>
+  <decision id="decision_everyNull" name="everyNull">
+    <variable id="var_everyNull" name="everyNull" typeRef="boolean"/>
+    <literalExpression id="expr_everyNull">
+      <text>every x in null satisfies x &gt; 0</text>
+    </literalExpression>
+  </decision>
+  <decision id="decision_inNull" name="inNull">
+    <variable id="var_inNull" name="inNull" typeRef="boolean"/>
+    <literalExpression id="expr_inNull">
+      <text>1 in null</text>
+    </literalExpression>
+  </decision>
+</definitions>

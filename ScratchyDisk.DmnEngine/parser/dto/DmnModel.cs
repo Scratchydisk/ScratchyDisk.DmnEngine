@@ -33,6 +33,13 @@ namespace ScratchyDisk.DmnEngine.Parser.Dto
         [XmlAttribute("expressionLanguage")]
         public string ExpressionLanguage { get; set; }
 
+        /// <summary>
+        /// DMN version declared by <c>definitions/@dmnVersion</c>. Required by DMN 1.7;
+        /// absent in earlier versions.
+        /// </summary>
+        [XmlAttribute("dmnVersion")]
+        public string DeclaredVersion { get; set; }
+
         /// <summary>Aliases produced by import flattening.</summary>
         [XmlIgnore]
         public ModelImportAliases ImportAliases { get; set; }

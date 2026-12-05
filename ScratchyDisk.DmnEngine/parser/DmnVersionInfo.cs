@@ -21,6 +21,7 @@ namespace ScratchyDisk.DmnEngine.Parser
                 DmnParser.DmnVersionEnum.V1_4 => "DMN 1.4",
                 DmnParser.DmnVersionEnum.V1_5 => "DMN 1.5",
                 DmnParser.DmnVersionEnum.V1_6 => "DMN 1.6",
+                DmnParser.DmnVersionEnum.V1_7 => "DMN 1.7 (preview)",
                 _ => $"DMN {version}"
             };
         }
@@ -38,6 +39,7 @@ namespace ScratchyDisk.DmnEngine.Parser
                 DmnParser.DmnVersionEnum.V1_4 => "1.4",
                 DmnParser.DmnVersionEnum.V1_5 => "1.5",
                 DmnParser.DmnVersionEnum.V1_6 => "1.6",
+                DmnParser.DmnVersionEnum.V1_7 => "1.7",
                 _ => version.ToString()
             };
         }

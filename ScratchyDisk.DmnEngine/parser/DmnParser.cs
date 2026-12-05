@@ -36,6 +36,11 @@ namespace ScratchyDisk.DmnEngine.Parser
         /// XML namespace for DMN 1.6 documents
         /// </summary>
         public const string XmlNamespaceDmn16 = "https://www.omg.org/spec/DMN/20240513/MODEL/";
+        /// <summary>
+        /// XML namespace for DMN 1.7 documents. DMN 1.7 Beta 1 uses an unversioned
+        /// namespace; the model also carries a required dmnVersion attribute.
+        /// </summary>
+        public const string XmlNamespaceDmn17 = "https://www.omg.org/spec/DMN/";
 
         /// <summary>
         /// DMNDI namespace for DMN 1.3 documents
@@ -49,6 +54,11 @@ namespace ScratchyDisk.DmnEngine.Parser
         /// DMNDI namespace for DMN 1.5 documents
         /// </summary>
         internal const string XmlNamespaceDmndi15 = "https://www.omg.org/spec/DMN/20230324/DMNDI/";
+        /// <summary>
+        /// DMNDI namespace for DMN 1.7 documents. DMN 1.7 Beta 1 uses an unversioned
+        /// Diagram Interchange namespace.
+        /// </summary>
+        internal const string XmlNamespaceDmndi17 = "https://www.omg.org/spec/DMN/DMNDI/";
 
         /// <summary>
         /// DMN standard version to be used by <see cref="DmnParser"/>
@@ -79,7 +89,11 @@ namespace ScratchyDisk.DmnEngine.Parser
             /// <summary>
             /// DMN version 1.6
             /// </summary>
-            V1_6
+            V1_6,
+            /// <summary>
+            /// DMN version 1.7 (Beta 1; preview support)
+            /// </summary>
+            V1_7
         }
 
         internal static readonly Logger Logger = LogManager.GetCurrentClassLogger();
@@ -156,6 +170,12 @@ namespace ScratchyDisk.DmnEngine.Parser
         protected static readonly XmlSerializer DmnDefinitionsSerializer16 = CreateDmnSerializer(XmlNamespaceDmn16, XmlNamespaceDmndi15);
 
         /// <summary>
+        /// DMN Model XML serializer for DMN v1.7 (Beta 1). The beta uses unversioned
+        /// model and Diagram Interchange namespaces.
+        /// </summary>
+        protected static readonly XmlSerializer DmnDefinitionsSerializer17 = CreateDmnSerializer(XmlNamespaceDmn17, XmlNamespaceDmndi17);
+
+        /// <summary>
         /// Parse the <paramref name="filePath">file</paramref> with DMN Model XML definition based on <see cref="DmnVersionEnum.V1_3">DMN standard version 1.3</see>.
         /// </summary>
         /// <param name="filePath">Path to the file to be parsed</param>
@@ -212,6 +232,20 @@ namespace ScratchyDisk.DmnEngine.Parser
         }
 
         /// <summary>
+        /// Parse the <paramref name="filePath">file</paramref> with DMN Model XML definition based on <see cref="DmnVersionEnum.V1_7">DMN standard version 1.7</see>.
+        /// DMN 1.7 is a preview: only the model structure is supported, not its new semantics.
+        /// </summary>
+        /// <param name="filePath">Path to the file to be parsed</param>
+        /// <returns>Parsed DMN Model</returns>
+        /// <exception cref="DmnParserException">Missing file path (<paramref name="filePath"/> is null or empty)</exception>
+        /// <exception cref="DmnParserException">File doesn't exist</exception>
+        /// <exception cref="DmnParserException">Can't parse file</exception>
+        public static DmnModel Parse17(string filePath)
+        {
+            return Parse(filePath, DmnVersionEnum.V1_7);
+        }
+
+        /// <summary>
         /// Rejects unsupported optional DMN 1.6 features that are not represented in the DTO model.
         /// </summary>
         private static void ValidateUnsupportedFeatures(string xmlContent)
@@ -254,6 +288,7 @@ namespace ScratchyDisk.DmnEngine.Parser
                         XmlNamespaceDmn14 => DmnVersionEnum.V1_4,
                         XmlNamespaceDmn15 => DmnVersionEnum.V1_5,
                         XmlNamespaceDmn16 => DmnVersionEnum.V1_6,
+                        XmlNamespaceDmn17 => DmnVersionEnum.V1_7,
                         _ => throw Logger.Fatal<DmnParserException>($"Unknown DMN namespace: {reader.NamespaceURI}")
                     };
                 }
@@ -361,6 +396,9 @@ namespace ScratchyDisk.DmnEngine.Parser
                         case DmnVersionEnum.V1_6:
                             def = (DmnModel)DmnDefinitionsSerializer16.Deserialize(rdr);
                             break;
+                        case DmnVersionEnum.V1_7:
+                            def = (DmnModel)DmnDefinitionsSerializer17.Deserialize(rdr);
+                            break;
                         default:
                             throw new ArgumentOutOfRangeException(nameof(dmnVersion), dmnVersion, null);
                     }
@@ -374,8 +412,30 @@ namespace ScratchyDisk.DmnEngine.Parser
             }
 
             def.DmnVersion=dmnVersion;
+            ValidateDeclaredVersion(def);
             def.SourcePath = filePath;
             return def;
+        }
+
+        /// <summary>
+        /// DMN 1.7 makes <c>definitions/@dmnVersion</c> required. Reject a missing or
+        /// inconsistent declaration instead of silently accepting a mislabelled model.
+        /// </summary>
+        private static void ValidateDeclaredVersion(DmnModel model)
+        {
+            if (model.DmnVersion != DmnVersionEnum.V1_7) return;
+
+            var declared = model.DeclaredVersion?.Trim();
+            if (string.IsNullOrEmpty(declared))
+                throw Logger.Fatal<DmnParserException>(
+                    "DMN 1.7 requires a definitions/@dmnVersion attribute");
+
+            var is17 = declared == "1.7"
+                       || declared.StartsWith("1.7.", StringComparison.Ordinal)
+                       || declared.StartsWith("1.7-", StringComparison.OrdinalIgnoreCase);
+            if (!is17)
+                throw Logger.Fatal<DmnParserException>(
+                    $"DMN 1.7 document declares dmnVersion=\"{declared}\"; expected a 1.7 version");
         }
 
         /// <summary>
@@ -433,6 +493,19 @@ namespace ScratchyDisk.DmnEngine.Parser
         }
 
         /// <summary>
+        /// Parse the <paramref name="dmnDefinition">string</paramref> with DMN Model XML definition based on <see cref="DmnVersionEnum.V1_7">DMN standard version 1.7</see>.
+        /// DMN 1.7 is a preview: only the model structure is supported, not its new semantics.
+        /// </summary>
+        /// <param name="dmnDefinition">DMN Model XML definition</param>
+        /// <returns>Parsed DMN Model</returns>
+        /// <exception cref="DmnParserException">Missing DMN Model definition (<paramref name="dmnDefinition"/> is null or empty)</exception>
+        /// <exception cref="DmnParserException">Can't parse DMN definition</exception>
+        public static DmnModel ParseString17(string dmnDefinition)
+        {
+            return ParseString(dmnDefinition, DmnVersionEnum.V1_7);
+        }
+
+        /// <summary>
         /// Parse the <paramref name="dmnDefinition">string</paramref> with DMN Model XML definition based on <paramref name="dmnVersion">DMN standard version</paramref>.
         /// </summary>
         /// <param name="dmnDefinition">DMN Model XML definition</param>
@@ -474,6 +547,9 @@ namespace ScratchyDisk.DmnEngine.Parser
                         case DmnVersionEnum.V1_6:
                             def = (DmnModel)DmnDefinitionsSerializer16.Deserialize(rdr);
                             break;
+                        case DmnVersionEnum.V1_7:
+                            def = (DmnModel)DmnDefinitionsSerializer17.Deserialize(rdr);
+                            break;
                         default:
                             throw new ArgumentOutOfRangeException(nameof(dmnVersion), dmnVersion, null);
                     }
@@ -487,6 +563,7 @@ namespace ScratchyDisk.DmnEngine.Parser
             }
             
             def.DmnVersion=dmnVersion;
+            ValidateDeclaredVersion(def);
             return def;
         }
     }

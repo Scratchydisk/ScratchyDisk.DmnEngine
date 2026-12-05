@@ -48,6 +48,13 @@ namespace ScratchyDisk.DmnEngine.Parser.Dto
             defaultNamespace: DmnParser.XmlNamespaceDmn16, root: new XmlRootAttribute(DecisionTableElement) { Namespace = DmnParser.XmlNamespaceDmn16 });
 
         /// <summary>
+        /// Serializer used for the serialization proxy class - DMN version 1.7
+        /// </summary>
+        private static readonly XmlSerializer DecisionTableSerializableSerializer17 = new XmlSerializer(
+            typeof(DecisionTableSerializable), null, new Type[] { },
+            defaultNamespace: DmnParser.XmlNamespaceDmn17, root: new XmlRootAttribute(DecisionTableElement) { Namespace = DmnParser.XmlNamespaceDmn17 });
+
+        /// <summary>
         /// Hit policy attribute
         /// Used just by deserializer, translated within <see cref="HitPolicy"/> property getter
         /// </summary>
@@ -146,6 +153,8 @@ namespace ScratchyDisk.DmnEngine.Parser.Dto
                 serializer = DecisionTableSerializableSerializer15;
             else if (reader.NamespaceURI == DmnParser.XmlNamespaceDmn16)
                 serializer = DecisionTableSerializableSerializer16;
+            else if (reader.NamespaceURI == DmnParser.XmlNamespaceDmn17)
+                serializer = DecisionTableSerializableSerializer17;
             else
                 serializer = DecisionTableSerializableSerializer13;
 
