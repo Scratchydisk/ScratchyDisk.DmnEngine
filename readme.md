@@ -1,6 +1,6 @@
 # ScratchyDisk.DmnEngine
 
-A .NET rule engine that executes decisions defined in [DMN (Decision Model and Notation)](https://www.omg.org/spec/DMN/) models. It evaluates decision tables, expression decisions, boxed expressions, business knowledge models and decision services from OMG-standard DMN XML files (versions 1.1, 1.3, 1.3ext, 1.4, 1.5 and 1.6), or from definitions built programmatically using a fluent API. Expressions are evaluated using a full [FEEL](https://www.omg.org/spec/DMN/) (Friendly Enough Expression Language) interpreter built on ANTLR4.
+A .NET rule engine that executes decisions defined in [DMN (Decision Model and Notation)](https://www.omg.org/spec/DMN/) models. It evaluates decision tables, expression decisions, boxed expressions, business knowledge models and decision services from OMG-standard DMN XML files (versions 1.1, 1.3, 1.3ext, 1.4, 1.5 and 1.6), or from definitions built programmatically using a fluent API. The `preview/dmn17` branch adds experimental DMN 1.7 Beta 1 support. Expressions are evaluated using a full [FEEL](https://www.omg.org/spec/DMN/) (Friendly Enough Expression Language) interpreter built on ANTLR4.
 
 **NuGet package ID:** `ScratchyDisk.DmnEngine`
 **Target framework:** .NET 10.0
@@ -8,11 +8,13 @@ A .NET rule engine that executes decisions defined in [DMN (Decision Model and N
 
 See the latest changes in the [changelog](changelog.md).
 
+> **DMN 1.7 is experimental preview support.** It tracks the DMN 1.7 Beta 1 specification and may change when the specification is finalised. The 1.7 work lives on the `preview/dmn17` branch; `master` remains the stable 1.1–1.6 baseline.
+
 ## Features
 
 - **Full FEEL evaluator** — ANTLR4-based lexer, parser, and tree-walking interpreter supporting the complete FEEL expression language, including `if`/`then`/`else`, `for`/`in`/`return`, `some`/`every` quantifiers, list/context operations, ranges, and ~80 built-in functions
 - **DMN 1.1 through 1.6** — auto-detects the DMN version from the XML namespace
-- **DMN 1.7 Beta 1 preview** — unversioned model and DI namespaces, required `definitions/@dmnVersion`, `Parse17`/`ParseString17`, B-FEEL 1.7 semantics and FEEL library declarations with host provider assemblies
+- **DMN 1.7 Beta 1 preview (experimental)** — unversioned model and DI namespaces, required `definitions/@dmnVersion`, `Parse17`/`ParseString17`, B-FEEL 1.7 semantics and FEEL library declarations with host provider assemblies
 - **FEEL 1.6 additions** — descendant expressions, temporal `.value`, single-parameter rounding, zoned date-time construction and numeric literal forms
 - **B-FEEL 1.6 and 1.7 Beta** — the business-friendly FEEL dialect: two-valued boolean logic, typed defaults for failed operations, arithmetic coercion and the 1.7 §11.7 null-collection rules
 - **DMN 1.6 error handling** — lenient diagnostics by default, with an opt-in strict mode
@@ -36,7 +38,7 @@ See the latest changes in the [changelog](changelog.md).
 | Area | Status |
 |---|---|
 | DMN 1.1, 1.3, 1.3ext, 1.4, 1.5, 1.6 model namespaces and parsing | Supported, with auto-detection |
-| DMN 1.7 Beta 1 preview parsing | Supported on the `preview/dmn17` branch: unversioned namespaces, required `dmnVersion`, `Parse17`/`ParseString17` and CLI override |
+| DMN 1.7 Beta 1 preview parsing (experimental) | Supported on the `preview/dmn17` branch: unversioned namespaces, required `dmnVersion`, `Parse17`/`ParseString17` and CLI override |
 | FEEL 1.6 descendant expressions, `.value`, rounding overloads, zoned date-time, numeric literals, decimal-to-integer conversion | Supported |
 | DMN 1.6 lenient/strict error handling | Supported |
 | FEEL 1.5 gap closure (list replace, range, overlaps before/after, temporal and range properties, IANA timezones) | Supported |
@@ -263,7 +265,7 @@ npm run generate
 |----------|-------------|
 | [Model sets](docs/model-sets.md) | Loading a folder of models by namespace, import resolution, metadata rules |
 | [Boxed expressions](docs/boxed-expressions.md) | The full decision-logic vocabulary, XML boxes vs FEEL text, engine mapping |
-| [FEEL and B-FEEL](docs/feel-vs-b-feel.md) | The same grammar with different null semantics, typed defaults, the supported 1.6 and 1.7 Beta implementations and the URI boundary |
+| [FEEL and B-FEEL](docs/feel-vs-b-feel.md) | The same grammar with different null semantics, typed defaults, the supported 1.6 and experimental 1.7 Beta implementations and the URI boundary |
 | [FEEL libraries](docs/feel-libraries.md) | DMN 1.7 library declarations, imports, `.feel` discovery and host-registered implementations |
 | [DMN editors](docs/dmn-editors.md) | What Camunda Modeler and dmn-js expose, version coverage, authoring the rest |
 | [DMN TCK baseline](docs/tck.md) | Conformance runner, result vocabulary, comparison rules, ratchet workflow |

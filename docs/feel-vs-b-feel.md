@@ -4,7 +4,7 @@ DMN has one expression grammar, FEEL, and two semantic profiles for it. B-FEEL (
 
 This page summarises what changes, how the two dialects are selected, what DMN 1.7 Beta 1 added, and what the engine does with a B-FEEL declaration.
 
-> **Status:** DMN 1.6 B-FEEL and the DMN 1.7 Beta 1 B-FEEL dialect are implemented on the preview branch. 1.7 adds the §11.7 null-collection rules; the separate 1.7 FEEL library feature is covered in [FEEL libraries](feel-libraries.md).
+> **Status:** DMN 1.6 B-FEEL and the DMN 1.7 Beta 1 B-FEEL dialect are implemented on the preview branch. DMN 1.7 support is experimental and may change when the specification is finalised. 1.7 adds the §11.7 null-collection rules; the separate 1.7 FEEL library feature is covered in [FEEL libraries](feel-libraries.md).
 
 ## The one-sentence difference
 

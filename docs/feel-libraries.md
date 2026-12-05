@@ -2,6 +2,8 @@
 
 DMN 1.7 adds FEEL libraries (§10.3.5): platform-independent declarations of functions that a model can import and call. The declaration fixes the library namespace, the library name, function names, parameter types and return types. The implementation is deliberately host-specific; the specification does not prescribe how a Java, Python or .NET runtime supplies it.
 
+> **Status:** DMN 1.7 support is experimental while the specification is in Beta. The declaration format, import binding and provider mechanism may change when 1.7 is finalised.
+
 This page covers the declaration format, the import syntax, and how the engine binds a host implementation.
 
 ## Library declaration
