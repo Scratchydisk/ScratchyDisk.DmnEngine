@@ -50,7 +50,7 @@ namespace ScratchyDisk.DmnEngine.Feel.Functions
         public static object Resolve(string name, object[] args, FeelDialect dialect,
             ICollection<string> warnings = null)
         {
-            if (dialect != FeelDialect.BFeel) return Resolve(name, args);
+            if (!dialect.IsBFeel()) return Resolve(name, args);
 
             // The one-argument constructor forms used by the B-FEEL examples are
             // not part of the FEEL built-in signatures, so they are handled here
@@ -167,7 +167,7 @@ namespace ScratchyDisk.DmnEngine.Feel.Functions
         public static object ResolveNamed(string name, IDictionary<string, object> namedArgs, FeelDialect dialect,
             ICollection<string> warnings = null)
         {
-            if (dialect != FeelDialect.BFeel) return ResolveNamed(name, namedArgs);
+            if (!dialect.IsBFeel()) return ResolveNamed(name, namedArgs);
 
             if (name is "days and time duration" or "years and months duration"
                 && namedArgs != null && namedArgs.Count == 1 && namedArgs.TryGetValue("from", out var from))
@@ -413,7 +413,7 @@ namespace ScratchyDisk.DmnEngine.Feel.Functions
         public static FeelFunction GetFunctionValue(string name, FeelDialect dialect,
             ICollection<string> warnings = null)
         {
-            if (dialect != FeelDialect.BFeel) return GetFunctionValue(name);
+            if (!dialect.IsBFeel()) return GetFunctionValue(name);
             if (!Functions.TryGetValue(name, out var fn)) return null;
 
             var maxArgs = VariadicFunctions.Contains(name)

@@ -130,9 +130,9 @@ namespace ScratchyDisk.DmnEngine.Feel
         private Func<string, object[], object> BuildFunctionResolver(FeelEvaluationContext evalContext,
             FeelDialect dialect)
         {
-            if (dialect == FeelDialect.BFeel)
+            if (dialect.IsBFeel())
             {
-                return (name, args) => FeelBuiltInFunctions.Resolve(name, args, FeelDialect.BFeel,
+                return (name, args) => FeelBuiltInFunctions.Resolve(name, args, dialect,
                     evalContext.WarningSink);
             }
             return ResolveFunctionCall;

@@ -325,7 +325,7 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
             var right = Evaluate(bin.Right);
 
             var feelResult = EvalFeelBinaryOp(bin.Op, left, right);
-            if (feelResult != null || dialect != FeelDialect.BFeel) return feelResult;
+            if (feelResult != null || !dialect.IsBFeel()) return feelResult;
 
             return EvalBFeelBinaryOp(bin.Op, left, right);
         }
@@ -797,7 +797,7 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
             var operand = Evaluate(neg.Operand);
             if (operand == null)
             {
-                if (dialect != FeelDialect.BFeel) return null;
+                if (!dialect.IsBFeel()) return null;
                 context.AddWarning("B-FEEL: unary minus of null; using the number default 0.");
                 return 0m;
             }
@@ -808,7 +808,7 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
             if (operand is FeelYmDuration ym)
                 return -ym;
 
-            if (dialect == FeelDialect.BFeel)
+            if (dialect.IsBFeel())
             {
                 context.AddWarning("B-FEEL: unary minus of a non-number; using the number default 0.");
                 return 0m;
@@ -865,7 +865,7 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
         private object BFeelBoolean(bool? value, bool defaultValue, string warning)
         {
             if (value.HasValue) return value.Value;
-            if (dialect != FeelDialect.BFeel) return null;
+            if (!dialect.IsBFeel()) return null;
             context.AddWarning(warning);
             return defaultValue;
         }
@@ -1068,7 +1068,7 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
 
         private object EvalConjunction(Conjunction conj)
         {
-            if (dialect == FeelDialect.BFeel)
+            if (dialect.IsBFeel())
             {
                 var bFeelResult = true;
                 foreach (var operand in conj.Operands)
@@ -1099,7 +1099,7 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
 
         private object EvalDisjunction(Disjunction disj)
         {
-            if (dialect == FeelDialect.BFeel)
+            if (dialect.IsBFeel())
             {
                 var bFeelResult = false;
                 foreach (var operand in disj.Operands)
@@ -1214,14 +1214,18 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
         private object EvalQuantified(QuantifiedNode q)
         {
             var allResults = new List<bool>();
-            EvalQuantifiedIterations(q.Iterations, 0, q.Satisfies, context, allResults);
+            var nullCollection = EvalQuantifiedIterations(q.Iterations, 0, q.Satisfies, context, allResults);
+
+            // DMN 1.7 B-FEEL clause 11.7: a quantified expression over a null
+            // iteration context is false, for both some and every.
+            if (nullCollection) return false;
 
             if (q.Quantifier == QuantifierType.Some)
                 return allResults.Any(r => r);
             return allResults.All(r => r);
         }
 
-        private void EvalQuantifiedIterations(
+        private bool EvalQuantifiedIterations(
             IReadOnlyList<IterationContext> iterations, int iterationIndex,
             FeelAstNode satisfies, FeelEvaluationContext scope, List<bool> results)
         {
@@ -1232,7 +1236,7 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
                 var b = FeelValueComparer.ToBool(result);
                 FeelIteration.EnsureWithinLimit(results.Count + 1, "quantified result");
                 results.Add(b == true);
-                return;
+                return false;
             }
 
             var iteration = iterations[iterationIndex];
@@ -1240,6 +1244,12 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
             var childEval2 = new FeelEvaluator(childScope, functionResolver, dialect);
 
             var listVal = childEval2.Evaluate(iteration.ListExpression);
+
+            if (listVal == null && dialect == FeelDialect.BFeel17)
+            {
+                context.AddWarning("B-FEEL: quantified expression over a null collection; using false.");
+                return true;
+            }
 
             // A quantified expression iterates a range exactly like "for" does.
             if (listVal is FeelRange range && !range.IsUnaryTest)
@@ -1250,9 +1260,10 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
                     foreach (var item in rangeItems)
                     {
                         childScope.SetVariable(iteration.VariableName, item);
-                        EvalQuantifiedIterations(iterations, iterationIndex + 1, satisfies, childScope, results);
+                        if (EvalQuantifiedIterations(iterations, iterationIndex + 1, satisfies, childScope, results))
+                            return true;
                     }
-                    return;
+                    return false;
                 }
             }
 
@@ -1260,8 +1271,10 @@ namespace ScratchyDisk.DmnEngine.Feel.Eval
             foreach (var item in items)
             {
                 childScope.SetVariable(iteration.VariableName, item);
-                EvalQuantifiedIterations(iterations, iterationIndex + 1, satisfies, childScope, results);
+                if (EvalQuantifiedIterations(iterations, iterationIndex + 1, satisfies, childScope, results))
+                    return true;
             }
+            return false;
         }
 
         // ==================== Collections ====================

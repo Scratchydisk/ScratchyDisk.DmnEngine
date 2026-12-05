@@ -169,19 +169,24 @@ namespace ScratchyDisk.DmnEngine.Engine.Definition
         {
             // Walk the same tree that inheritance stamps, so an inherited or boxed
             // declaration is rejected exactly like a top-level one.
-            ExpressionLanguageInheritance.ForEachExpression(source, ValidateExpressionLanguage);
+            var version = source.DmnVersion;
+            ExpressionLanguageInheritance.ForEachExpression(source,
+                expression => ValidateExpressionLanguage(expression, version));
         }
-        private static void ValidateExpressionLanguage(Expression expression)
+        private static void ValidateExpressionLanguage(Expression expression, DmnParser.DmnVersionEnum version)
         {
             if (string.IsNullOrWhiteSpace(expression?.Language)) return;
             var language = expression.Language.Trim();
             if (DmnExpressionLanguage.IsBFeel(language))
             {
                 if (DmnExpressionLanguage.IsDmn16BFeel(language)) return;
+                if (version == DmnParser.DmnVersionEnum.V1_7
+                    && DmnExpressionLanguage.IsDmn17BFeel(language)) return;
 
                 throw Logger.Fatal<DmnParserException>(
                     $"B-FEEL expression language is not supported for this DMN version: {language}. " +
-                    $"Use the DMN 1.6 B-FEEL URI: {DmnExpressionLanguage.BFeel}.");
+                    $"Use the DMN 1.6 B-FEEL URI ({DmnExpressionLanguage.BFeel}) for a 1.6 model " +
+                    $"or the DMN 1.7 B-FEEL URI ({DmnExpressionLanguage.BFeel17}) for a 1.7 model.");
             }
             if (string.Equals(language, DmnExpressionLanguage.Onnx, StringComparison.OrdinalIgnoreCase))
             {

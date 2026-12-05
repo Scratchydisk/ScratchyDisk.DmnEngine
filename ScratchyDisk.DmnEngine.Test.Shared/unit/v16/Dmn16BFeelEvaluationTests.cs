@@ -175,6 +175,12 @@ namespace ScratchyDisk.DmnEngine.Test.Unit
         }
 
         [TestMethod]
+        public void Dmn16_11_BFeelEveryOverNullKeepsFeelCollectionSemantics()
+        {
+            Eval("every x in null satisfies x > 0", FeelDialect.BFeel).Should().Be(true);
+        }
+
+        [TestMethod]
         public void Dmn16_11_1_BFeelErrorAddsWarning()
         {
             var context = new FeelEvaluationContext();

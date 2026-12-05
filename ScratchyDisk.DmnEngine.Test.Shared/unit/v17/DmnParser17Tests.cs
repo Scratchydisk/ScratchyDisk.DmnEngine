@@ -97,7 +97,7 @@ namespace ScratchyDisk.DmnEngine.Test.Unit
 
         /// <summary>
         /// The 1.7 Beta 1 fixture declares B-FEEL only on definitions, so parsing must
-        /// capture it and definition creation must fail fast rather than treat it as FEEL.
+        /// capture it and definition creation must select the B-FEEL 1.7 dialect.
         /// </summary>
         [TestMethod]
         public void Dmn17_BFeelFixtureParsesAndCapturesInheritedLanguage()
@@ -110,9 +110,9 @@ namespace ScratchyDisk.DmnEngine.Test.Unit
             model.Decisions.Select(d => d.Name).Should()
                 .BeEquivalentTo("forNull", "someNull", "everyNull", "inNull");
 
-            Action act = () => DmnDefinitionFactory.CreateDmnDefinition(model);
+            var definition = DmnDefinitionFactory.CreateDmnDefinition(model);
 
-            act.Should().Throw<DmnParserException>().WithMessage("*B-FEEL*");
+            definition.Decisions.Should().ContainKey("forNull");
         }
 
         /// <summary>
@@ -154,12 +154,9 @@ namespace ScratchyDisk.DmnEngine.Test.Unit
         }
 
         /// <summary>
-        /// DMN 1.7 Beta 1 §11.7 gives B-FEEL null-collection semantics. They are not
-        /// implemented yet; this test records the contract and is enabled with the
-        /// B-FEEL evaluation slice.
+        /// DMN 1.7 Beta 1 §11.7 gives B-FEEL null-collection semantics.
         /// </summary>
         [TestMethod]
-        [Ignore("Awaiting the B-FEEL evaluation slice: §11.7 null-collection semantics.")]
         public void Dmn17_11_7_BFeelNullCollectionSemantics()
         {
             var model = DmnParser.ParseAutoDetect(Fixture("b-feel-null-collections-dmn-1.7-beta.dmn"));
@@ -171,6 +168,50 @@ namespace ScratchyDisk.DmnEngine.Test.Unit
             context.ExecuteDecision("someNull").First["someNull"].Value.Should().Be(false);
             context.ExecuteDecision("everyNull").First["everyNull"].Value.Should().Be(false);
             context.ExecuteDecision("inNull").First["inNull"].Value.Should().Be(false);
+        }
+
+        /// <summary>
+        /// A 1.7 model that declares the dated 1.6 B-FEEL URI keeps the 1.6
+        /// collection semantics: an empty product is true for every.
+        /// </summary>
+        [TestMethod]
+        public void Dmn17_BFeel16UriKeeps16CollectionSemantics()
+        {
+            var xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
+                      $"<definitions xmlns=\"{Dmn17}\" dmnVersion=\"1.7\" id=\"def\" name=\"def\" namespace=\"urn:example\" expressionLanguage=\"https://www.omg.org/spec/DMN/20240513/B-FEEL/\">" +
+                      "<decision id=\"d1\" name=\"D1\">" +
+                      "<variable id=\"v1\" name=\"D1\" typeRef=\"boolean\"/>" +
+                      "<literalExpression id=\"le1\"><text>every x in null satisfies x &gt; 0</text></literalExpression>" +
+                      "</decision></definitions>";
+
+            var model = DmnParser.ParseString17(xml);
+            var definition = DmnDefinitionFactory.CreateDmnDefinition(model);
+            var result = DmnExecutionContextFactory.CreateExecutionContext(definition)
+                .ExecuteDecision("D1");
+
+            result.First["D1"].Value.Should().Be(true);
+        }
+
+        /// <summary>
+        /// The unversioned 1.7 B-FEEL URI applies clause 11.7: a quantified
+        /// expression over a null collection is false for every.
+        /// </summary>
+        [TestMethod]
+        public void Dmn17_11_7_EveryOverNullIsFalse()
+        {
+            var xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
+                      $"<definitions xmlns=\"{Dmn17}\" dmnVersion=\"1.7\" id=\"def\" name=\"def\" namespace=\"urn:example\" expressionLanguage=\"{BFeel17}\">" +
+                      "<decision id=\"d1\" name=\"D1\">" +
+                      "<variable id=\"v1\" name=\"D1\" typeRef=\"boolean\"/>" +
+                      "<literalExpression id=\"le1\"><text>every x in null satisfies x &gt; 0</text></literalExpression>" +
+                      "</decision></definitions>";
+
+            var model = DmnParser.ParseString17(xml);
+            var definition = DmnDefinitionFactory.CreateDmnDefinition(model);
+            var result = DmnExecutionContextFactory.CreateExecutionContext(definition)
+                .ExecuteDecision("D1");
+
+            result.First["D1"].Value.Should().Be(false);
         }
     }
 }

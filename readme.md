@@ -12,8 +12,9 @@ See the latest changes in the [changelog](changelog.md).
 
 - **Full FEEL evaluator** — ANTLR4-based lexer, parser, and tree-walking interpreter supporting the complete FEEL expression language, including `if`/`then`/`else`, `for`/`in`/`return`, `some`/`every` quantifiers, list/context operations, ranges, and ~80 built-in functions
 - **DMN 1.1 through 1.6** — auto-detects the DMN version from the XML namespace
+- **DMN 1.7 Beta 1 preview** — unversioned model and DI namespaces, required `definitions/@dmnVersion`, `Parse17`/`ParseString17` and B-FEEL 1.7 semantics
 - **FEEL 1.6 additions** — descendant expressions, temporal `.value`, single-parameter rounding, zoned date-time construction and numeric literal forms
-- **B-FEEL 1.6** — the business-friendly FEEL dialect: two-valued boolean logic, typed defaults for failed operations and arithmetic coercion
+- **B-FEEL 1.6 and 1.7 Beta** — the business-friendly FEEL dialect: two-valued boolean logic, typed defaults for failed operations, arithmetic coercion and the 1.7 §11.7 null-collection rules
 - **DMN 1.6 error handling** — lenient diagnostics by default, with an opt-in strict mode
 - **Decision tables** with all standard hit policies (Unique, First, Priority, Any, Collect, RuleOrder, OutputOrder)
 - **Expression decisions** — single FEEL expression producing an output
@@ -35,6 +36,7 @@ See the latest changes in the [changelog](changelog.md).
 | Area | Status |
 |---|---|
 | DMN 1.1, 1.3, 1.3ext, 1.4, 1.5, 1.6 model namespaces and parsing | Supported, with auto-detection |
+| DMN 1.7 Beta 1 preview parsing | Supported on the `preview/dmn17` branch: unversioned namespaces, required `dmnVersion`, `Parse17`/`ParseString17` and CLI override |
 | FEEL 1.6 descendant expressions, `.value`, rounding overloads, zoned date-time, numeric literals, decimal-to-integer conversion | Supported |
 | DMN 1.6 lenient/strict error handling | Supported |
 | FEEL 1.5 gap closure (list replace, range, overlaps before/after, temporal and range properties, IANA timezones) | Supported |
@@ -43,12 +45,12 @@ See the latest changes in the [changelog](changelog.md).
 | DMN imports and multi-model folders (`DmnModelSet`) | Supported |
 | Declared FEEL type conformance at decision, parameter and result boundaries | Supported |
 | OMG DMN TCK (pinned snapshot, committed baseline) | 3,419 of 3,437 cases; remaining 18 need external Java classes |
-| B-FEEL dialect (DMN 1.6) | Supported, including two-valued logic, typed defaults and arithmetic coercion; DMN 1.7 Beta dialect support is deferred ([details](docs/feel-vs-b-feel.md)) |
+| B-FEEL dialect (DMN 1.6 and DMN 1.7 Beta 1) | Supported, including two-valued logic, typed defaults, arithmetic coercion and the 1.7 §11.7 null-collection rules; FEEL Libraries are deferred ([details](docs/feel-vs-b-feel.md)) |
 | ONNX external functions | Deferred (optional for Level 3 conformance) |
 
 ### B-FEEL at a glance
 
-B-FEEL keeps the FEEL grammar but changes what a failure means. The engine supports the DMN 1.6 dialect.
+B-FEEL keeps the FEEL grammar but changes what a failure means. The engine supports the DMN 1.6 and DMN 1.7 Beta 1 dialects.
 
 | | FEEL | B-FEEL |
 |---|---|---|
@@ -61,13 +63,15 @@ A failed B-FEEL operation also records a warning in `Diagnostics`. The full comp
 Canonical references:
 
 - [DMN 1.6 specification](https://www.omg.org/spec/DMN/1.6) (`formal/25-12-02`)
+- [DMN 1.7 Beta 1 specification](https://www.omg.org/spec/DMN/1.7/Beta1/PDF)
 - [DMN 1.6 XSD](https://www.omg.org/spec/DMN/20240513/DMN16.xsd)
+- [DMN 1.7 Beta 1 XSD](https://www.omg.org/spec/DMN/20260504/DMN.xsd)
 - [DMN 1.5 specification](https://www.omg.org/spec/DMN/1.5)
 - [DMN 1.4 specification](https://www.omg.org/spec/DMN/1.4)
 - [B-FEEL language URI](https://www.omg.org/spec/DMN/20240513/B-FEEL/)
 - [Conformance test policy](docs/conformance-test-policy.md)
 
-DMN 1.6 B-FEEL models are evaluated with the chapter 11 semantics. A later B-FEEL URI is rejected with a clear version error rather than being silently evaluated with DMN 1.6 semantics. ONNX is optional for DMN 1.6 Level 3 conformance and is not implemented.
+DMN 1.6 B-FEEL models are evaluated with the chapter 11 semantics, and DMN 1.7 Beta 1 models use the 1.7 §11.7 null-collection rules. A version/URI mismatch is rejected with a clear error rather than being silently evaluated with the wrong dialect. FEEL Libraries (DMN 1.7 §10.3.5) are deferred. ONNX is optional for DMN 1.6 Level 3 conformance and is not implemented.
 
 The full boxed-expression vocabulary, the XML/FEEL distinction and what the common editors expose are described in [Boxed expressions](docs/boxed-expressions.md) and [DMN editors and boxed expressions](docs/dmn-editors.md).
 
@@ -85,7 +89,9 @@ Every conformance test records its canonical source in its name or metadata, for
 The canonical sources are:
 
 - [DMN 1.6 specification](https://www.omg.org/spec/DMN/1.6) (`formal/25-12-02`)
+- [DMN 1.7 Beta 1 specification](https://www.omg.org/spec/DMN/1.7/Beta1/PDF)
 - [DMN 1.6 XSD](https://www.omg.org/spec/DMN/20240513/DMN16.xsd)
+- [DMN 1.7 Beta 1 XSD](https://www.omg.org/spec/DMN/20260504/DMN.xsd)
 - [DMN 1.5 specification](https://www.omg.org/spec/DMN/1.5)
 - [DMN 1.4 specification](https://www.omg.org/spec/DMN/1.4)
 - [B-FEEL language URI](https://www.omg.org/spec/DMN/20240513/B-FEEL/)
@@ -256,7 +262,7 @@ npm run generate
 |----------|-------------|
 | [Model sets](docs/model-sets.md) | Loading a folder of models by namespace, import resolution, metadata rules |
 | [Boxed expressions](docs/boxed-expressions.md) | The full decision-logic vocabulary, XML boxes vs FEEL text, engine mapping |
-| [FEEL and B-FEEL](docs/feel-vs-b-feel.md) | The same grammar with different null semantics, typed defaults, the supported 1.6 implementation and the 1.7 URI boundary |
+| [FEEL and B-FEEL](docs/feel-vs-b-feel.md) | The same grammar with different null semantics, typed defaults, the supported 1.6 and 1.7 Beta implementations and the URI boundary |
 | [DMN editors](docs/dmn-editors.md) | What Camunda Modeler and dmn-js expose, version coverage, authoring the rest |
 | [DMN TCK baseline](docs/tck.md) | Conformance runner, result vocabulary, comparison rules, ratchet workflow |
 | [Conformance test policy](docs/conformance-test-policy.md) | Test-first rule, canonical sources, citation and traceability requirements |
