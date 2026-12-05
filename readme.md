@@ -12,7 +12,7 @@ See the latest changes in the [changelog](changelog.md).
 
 - **Full FEEL evaluator** — ANTLR4-based lexer, parser, and tree-walking interpreter supporting the complete FEEL expression language, including `if`/`then`/`else`, `for`/`in`/`return`, `some`/`every` quantifiers, list/context operations, ranges, and ~80 built-in functions
 - **DMN 1.1 through 1.6** — auto-detects the DMN version from the XML namespace
-- **DMN 1.7 Beta 1 preview** — unversioned model and DI namespaces, required `definitions/@dmnVersion`, `Parse17`/`ParseString17`, B-FEEL 1.7 semantics and FEEL library declarations
+- **DMN 1.7 Beta 1 preview** — unversioned model and DI namespaces, required `definitions/@dmnVersion`, `Parse17`/`ParseString17`, B-FEEL 1.7 semantics and FEEL library declarations with host provider assemblies
 - **FEEL 1.6 additions** — descendant expressions, temporal `.value`, single-parameter rounding, zoned date-time construction and numeric literal forms
 - **B-FEEL 1.6 and 1.7 Beta** — the business-friendly FEEL dialect: two-valued boolean logic, typed defaults for failed operations, arithmetic coercion and the 1.7 §11.7 null-collection rules
 - **DMN 1.6 error handling** — lenient diagnostics by default, with an opt-in strict mode
@@ -46,7 +46,7 @@ See the latest changes in the [changelog](changelog.md).
 | Declared FEEL type conformance at decision, parameter and result boundaries | Supported |
 | OMG DMN TCK (pinned snapshot, committed baseline) | 3,419 of 3,437 cases; remaining 18 need external Java classes |
 | B-FEEL dialect (DMN 1.6 and DMN 1.7 Beta 1) | Supported, including two-valued logic, typed defaults, arithmetic coercion and the 1.7 §11.7 null-collection rules ([details](docs/feel-vs-b-feel.md)) |
-| FEEL libraries (DMN 1.7 §10.3.5) | Supported through `.feel` declarations, `locationURI` or `DmnModelSet` discovery, and host-registered implementations; loading external Java/Python artifacts is deferred ([details](docs/feel-libraries.md)) |
+| FEEL libraries (DMN 1.7 §10.3.5) | Supported through `.feel` declarations, `locationURI` or `DmnModelSet` discovery, and host-registered implementations; the CLI accepts `--feel-library` and the testbed reads `DMN_FEEL_LIBRARIES`, while loading external Java/Python artifacts is deferred ([details](docs/feel-libraries.md)) |
 | ONNX external functions | Deferred (optional for Level 3 conformance) |
 
 ### B-FEEL at a glance

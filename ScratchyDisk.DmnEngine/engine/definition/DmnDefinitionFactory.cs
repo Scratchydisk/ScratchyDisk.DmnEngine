@@ -160,9 +160,10 @@ namespace ScratchyDisk.DmnEngine.Engine.Definition
             if (source.ImportAliases == null)
                 ExpressionLanguageInheritance.ApplyDefaults(source);
 
-            ModelImportResolver.Resolve(source, models);
+            ModelImportResolver.Resolve(source, models, out var feelLibraryImports);
             ValidateExpressionLanguages(source);
-            var feelLibraryImports = FeelLibraryImportResolver.Resolve(source, models);
+            if (feelLibraryImports.Count == 0)
+                feelLibraryImports = FeelLibraryImportResolver.Resolve(source, models);
             var factory = new DmnDefinitionFactory(source);
             var definition = factory.ProcessModel();
             definition.FeelLibraryImports = feelLibraryImports;

@@ -202,5 +202,86 @@ stringLib {
                 Directory.Delete(directory, true);
             }
         }
+
+        [TestMethod]
+        public void Dmn17_10_3_5_LoaderDiscoversProviderAssembly()
+        {
+            var libraries = FeelLibraryLoader.LoadFromAssembly(
+                typeof(FeelLibraryTests).Assembly.Location);
+
+            libraries.Should().Contain(library => library.Namespace == "org.omg.feel.test");
+        }
+
+        [TestMethod]
+        public void Dmn17_10_3_5_ImportedModelFeelLibraryIsBound()
+        {
+            var directory = Path.Combine(Path.GetTempPath(), "dmn17-feel-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                File.WriteAllText(Path.Combine(directory, "stringLib.feel"), @"
+namespace org.omg.feel.stringUtil;
+stringLib {
+    function isEmpty(str: string) : boolean
+}");
+
+                File.WriteAllText(Path.Combine(directory, "customers.dmn"),
+                    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
+                    "<definitions xmlns=\"https://www.omg.org/spec/DMN/\" dmnVersion=\"1.7\" " +
+                    "id=\"customers\" name=\"customers\" namespace=\"urn:customers\" " +
+                    "expressionLanguage=\"https://www.omg.org/spec/DMN/FEEL/\">" +
+                    $"<import namespace=\"{LibraryNamespace}\" name=\"myLib\" " +
+                    "importType=\"https://www.omg.org/spec/DMN/FEEL/\" locationURI=\"stringLib.feel\"/>" +
+                    "<decision name=\"Greeting\" id=\"d_greeting\">" +
+                    "<variable typeRef=\"boolean\" name=\"Greeting\"/>" +
+                    "<literalExpression><text>myLib.isEmpty(\"\")</text></literalExpression>" +
+                    "</decision></definitions>");
+
+                File.WriteAllText(Path.Combine(directory, "orders.dmn"),
+                    "<?xml version=\"1.0\" encoding=\"UTF-8\"?>" +
+                    "<definitions xmlns=\"https://www.omg.org/spec/DMN/\" dmnVersion=\"1.7\" " +
+                    "id=\"orders\" name=\"orders\" namespace=\"urn:orders\" " +
+                    "expressionLanguage=\"https://www.omg.org/spec/DMN/FEEL/\">" +
+                    "<import namespace=\"urn:customers\" name=\"cust\" importType=\"https://www.omg.org/spec/DMN/\"/>" +
+                    "<decision name=\"OrderGreeting\" id=\"d_order\">" +
+                    "<informationRequirement id=\"ir1\"><requiredDecision href=\"urn:customers#d_greeting\"/></informationRequirement>" +
+                    "<variable typeRef=\"boolean\" name=\"OrderGreeting\"/>" +
+                    "<literalExpression><text>cust.Greeting</text></literalExpression>" +
+                    "</decision></definitions>");
+
+                var set = DmnModelSet.LoadDirectory(directory);
+                var definition = set.CreateDefinition("urn:orders");
+
+                var libraryImport = definition.FeelLibraryImports
+                    .Single(import => import.Namespace == LibraryNamespace);
+                libraryImport.Library.Should().NotBeNull();
+                libraryImport.Library.SetImplementation("isEmpty",
+                    args => string.IsNullOrEmpty(args[0] as string));
+
+                var context = DmnExecutionContextFactory.CreateExecutionContext(definition,
+                    options => options.ErrorHandlingMode = DmnErrorHandlingMode.Strict);
+                var result = context.ExecuteDecision("OrderGreeting");
+                context.Diagnostics.Should().BeEmpty();
+
+                result.First["OrderGreeting"].Value.Should().Be(true);
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+    }
+}
+
+/// <summary>
+/// Test-only FEEL library provider used by <see cref="FeelLibraryTests"/>.
+/// </summary>
+public sealed class TestFeelLibraryProvider : IFeelLibraryProvider
+{
+    public System.Collections.Generic.IEnumerable<FeelLibrary> GetLibraries()
+    {
+        var library = new FeelLibrary("org.omg.feel.test", "testLib");
+        library.AddFunction("identity", new[] { "value" }, "Any", args => args[0]);
+        yield return library;
     }
 }

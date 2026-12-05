@@ -16,6 +16,15 @@ Then open `http://localhost:5000` in a browser.
 
 The `--dmn-dir` argument defaults to the current directory if omitted. All `.dmn` files in the directory (including subdirectories) are listed in the file selector.
 
+To load DMN 1.7 FEEL library implementations, point `DMN_FEEL_LIBRARIES` at one or more provider assemblies (path-separator delimited):
+
+```bash
+DMN_FEEL_LIBRARIES=/path/to/MyFeelLibraries.dll \
+  dotnet run --project ScratchyDisk.DmnEngine.Testbed -- --dmn-dir=/path/to/dmn/files
+```
+
+The assembly must contain a public `IFeelLibraryProvider` implementation with a parameterless constructor. See [FEEL libraries](feel-libraries.md).
+
 ## Development Setup
 
 To develop the frontend with hot reload, start the backend and the Nuxt dev server separately:

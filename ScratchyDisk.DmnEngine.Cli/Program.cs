@@ -5,13 +5,14 @@ using ScratchyDisk.DmnEngine.Engine.Decisions.Table;
 using ScratchyDisk.DmnEngine.Engine.Definition;
 using ScratchyDisk.DmnEngine.Engine.Execution.Context;
 using ScratchyDisk.DmnEngine.Engine.Execution.Result;
+using ScratchyDisk.DmnEngine.Feel.Libraries;
 using ScratchyDisk.DmnEngine.Parser;
 using ScratchyDisk.DmnEngine.Parser.Dto;
 
 // Suppress NLog console output so it doesn't pollute CLI output
 NLog.LogManager.Configuration = new NLog.Config.LoggingConfiguration();
 
-var (filePath, csvPath, inputs, decisionName, templatePath, versionOverride) = ParseArgs(args);
+var (filePath, csvPath, inputs, decisionName, templatePath, versionOverride, feelLibraryPaths) = ParseArgs(args);
 
 if (filePath == null)
 {
@@ -147,10 +148,18 @@ try
     Console.WriteLine();
     Console.WriteLine($"-- Executing: {targetDecision.Name} --");
 
-    // Create execution context with snapshots
+    // Create execution context with snapshots and any host FEEL library plugins.
+    var feelLibraries = new List<FeelLibrary>();
+    foreach (var feelLibraryPath in feelLibraryPaths)
+        feelLibraries.AddRange(FeelLibraryLoader.LoadFromAssembly(feelLibraryPath));
+
     var ctx = DmnExecutionContextFactory.CreateExecutionContext(
         definition1,
-        opts => { opts.RecordSnapshots = true; });
+        opts =>
+        {
+            opts.RecordSnapshots = true;
+            foreach (var library in feelLibraries) opts.FeelLibraries.Add(library);
+        });
 
     // Set input parameters — the library automatically propagates values to
     // expression alias variables (e.g. Camunda exports with mismatched names)
@@ -180,7 +189,7 @@ catch (Exception ex)
 
 // ── Argument parsing ──
 
-static (string filePath, string csvPath, List<(string name, object value)> inputs, string decisionName, string templatePath, string versionOverride) ParseArgs(string[] args)
+static (string filePath, string csvPath, List<(string name, object value)> inputs, string decisionName, string templatePath, string versionOverride, List<string> feelLibraries) ParseArgs(string[] args)
 {
     string filePath = null;
     string csvPath = null;
@@ -188,6 +197,7 @@ static (string filePath, string csvPath, List<(string name, object value)> input
     string templatePath = null;
     string versionOverride = null;
     var inputs = new List<(string name, object value)>();
+    var feelLibraries = new List<string>();
 
     var i = 0;
     while (i < args.Length)
@@ -196,33 +206,38 @@ static (string filePath, string csvPath, List<(string name, object value)> input
 
         if (arg is "--help" or "-h" or "-?")
         {
-            return (null, null, inputs, null, null, null);
+            return (null, null, inputs, null, null, null, feelLibraries);
         }
         else if (arg is "--csv" or "-c")
         {
-            if (i + 1 >= args.Length) { Console.Error.WriteLine("Error: --csv requires a file path."); return (null, null, inputs, null, null, null); }
+            if (i + 1 >= args.Length) { Console.Error.WriteLine("Error: --csv requires a file path."); return (null, null, inputs, null, null, null, feelLibraries); }
             csvPath = args[++i];
         }
         else if (arg is "--template" or "-t")
         {
-            if (i + 1 >= args.Length) { Console.Error.WriteLine("Error: --template requires an output file path."); return (null, null, inputs, null, null, null); }
+            if (i + 1 >= args.Length) { Console.Error.WriteLine("Error: --template requires an output file path."); return (null, null, inputs, null, null, null, feelLibraries); }
             templatePath = args[++i];
         }
         else if (arg is "--decision" or "-d")
         {
-            if (i + 1 >= args.Length) { Console.Error.WriteLine("Error: --decision requires a name."); return (null, null, inputs, null, null, null); }
+            if (i + 1 >= args.Length) { Console.Error.WriteLine("Error: --decision requires a name."); return (null, null, inputs, null, null, null, feelLibraries); }
             decisionName = args[++i];
         }
         else if (arg is "--version" or "-v")
         {
-            if (i + 1 >= args.Length) { Console.Error.WriteLine("Error: --version requires a version string."); return (null, null, inputs, null, null, null); }
+            if (i + 1 >= args.Length) { Console.Error.WriteLine("Error: --version requires a version string."); return (null, null, inputs, null, null, null, feelLibraries); }
             versionOverride = args[++i];
+        }
+        else if (arg is "--feel-library" or "-l")
+        {
+            if (i + 1 >= args.Length) { Console.Error.WriteLine("Error: --feel-library requires an assembly path."); return (null, null, inputs, null, null, null, feelLibraries); }
+            feelLibraries.Add(args[++i]);
         }
         else if (arg is "--input" or "-i")
         {
-            if (i + 1 >= args.Length) { Console.Error.WriteLine("Error: --input requires Name=Value."); return (null, null, inputs, null, null, null); }
+            if (i + 1 >= args.Length) { Console.Error.WriteLine("Error: --input requires Name=Value."); return (null, null, inputs, null, null, null, feelLibraries); }
             var parsed = ParseInputArg(args[++i]);
-            if (parsed == null) { Console.Error.WriteLine($"Error: Invalid input format: {args[i]}. Expected Name=Value or Name:Type=Value."); return (null, null, inputs, null, null, null); }
+            if (parsed == null) { Console.Error.WriteLine($"Error: Invalid input format: {args[i]}. Expected Name=Value or Name:Type=Value."); return (null, null, inputs, null, null, null, feelLibraries); }
             inputs.Add(parsed.Value);
         }
         else if (!arg.StartsWith('-'))
@@ -232,13 +247,13 @@ static (string filePath, string csvPath, List<(string name, object value)> input
         else
         {
             Console.Error.WriteLine($"Error: Unknown option: {arg}");
-            return (null, null, inputs, null, null, null);
+            return (null, null, inputs, null, null, null, feelLibraries);
         }
 
         i++;
     }
 
-    return (filePath, csvPath, inputs, decisionName, templatePath, versionOverride);
+    return (filePath, csvPath, inputs, decisionName, templatePath, versionOverride, feelLibraries);
 }
 
 static (string name, object value)? ParseInputArg(string input)
@@ -753,6 +768,7 @@ static void PrintUsage()
     Console.WriteLine("  -t, --template <file.csv>     Generate a template CSV from the DMN inputs");
     Console.WriteLine("  -d, --decision <name>         Decision to execute (default: auto-detect root)");
     Console.WriteLine("  -v, --version <ver>           Override DMN version (1.1, 1.3, 1.3ext, 1.4, 1.5, 1.6, 1.7)");
+    Console.WriteLine("  -l, --feel-library <dll>      Load FEEL library providers from an assembly (repeatable)");
     Console.WriteLine("  -h, --help                    Show this help");
     Console.WriteLine();
     Console.WriteLine("Supported types: string, integer, long, double, number, boolean, date");

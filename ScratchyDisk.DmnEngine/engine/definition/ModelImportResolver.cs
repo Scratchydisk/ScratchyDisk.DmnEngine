@@ -17,11 +17,25 @@ namespace ScratchyDisk.DmnEngine.Engine.Definition
     {
         public static void Resolve(DmnModel root, DmnModelSet models = null)
         {
+            Resolve(root, models, out _);
+        }
+
+        /// <summary>
+        /// Resolves DMN imports and collects the FEEL library imports declared by
+        /// the root model and every imported model. FEEL library aliases must be
+        /// unique after flattening; a collision is reported rather than silently
+        /// binding an expression to the wrong library.
+        /// </summary>
+        public static void Resolve(DmnModel root, DmnModelSet models,
+            out IReadOnlyList<FeelLibraryImport> feelLibraryImports)
+        {
+            feelLibraryImports = Array.Empty<FeelLibraryImport>();
             if (root == null || root.Imports == null || root.Imports.Count == 0) return;
             if (root.ImportAliases != null) return;
 
             var resolver = new Resolver(root, models);
             resolver.Run();
+            feelLibraryImports = resolver.FeelLibraryImports;
         }
 
         private sealed class ImportBinding
@@ -38,6 +52,9 @@ namespace ScratchyDisk.DmnEngine.Engine.Definition
             private readonly Dictionary<string, Entry> byNamespace = new(StringComparer.Ordinal);
             private readonly Dictionary<string, DmnModel> modelCache = new(StringComparer.OrdinalIgnoreCase);
             private int prefixCounter;
+
+            public IReadOnlyList<FeelLibraryImport> FeelLibraryImports { get; private set; } =
+                Array.Empty<FeelLibraryImport>();
 
             public Resolver(DmnModel root, DmnModelSet models)
             {
@@ -74,10 +91,35 @@ namespace ScratchyDisk.DmnEngine.Engine.Definition
                 ResolveImports(rootEntry);
 
                 var entries = Flatten(rootEntry);
+                FeelLibraryImports = CollectFeelLibraryImports(entries);
                 BuildNameMaps(entries);
                 MergeIntoRoot(entries);
                 RewriteReferencesAndTypes(entries);
                 BuildAliases(entries, rootEntry);
+            }
+
+            private IReadOnlyList<FeelLibraryImport> CollectFeelLibraryImports(IEnumerable<Entry> entries)
+            {
+                var merged = new Dictionary<string, FeelLibraryImport>(StringComparer.Ordinal);
+                foreach (var entry in entries)
+                {
+                    foreach (var import in FeelLibraryImportResolver.Resolve(entry.Model, models))
+                    {
+                        if (merged.TryGetValue(import.Alias, out var existing))
+                        {
+                            if (!string.Equals(existing.Namespace, import.Namespace, StringComparison.Ordinal))
+                            {
+                                throw new DmnParserException(
+                                    $"FEEL library alias '{import.Alias}' refers to both " +
+                                    $"'{existing.Namespace}' and '{import.Namespace}' after model flattening. " +
+                                    "Give the imports distinct names.");
+                            }
+                            continue;
+                        }
+                        merged[import.Alias] = import;
+                    }
+                }
+                return merged.Values.ToList();
             }
 
             private void ResolveImports(Entry entry)

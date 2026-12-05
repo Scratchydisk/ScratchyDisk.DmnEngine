@@ -8,6 +8,7 @@ using ScratchyDisk.DmnEngine.Engine.Decisions.Expression;
 using ScratchyDisk.DmnEngine.Engine.Decisions.Table;
 using ScratchyDisk.DmnEngine.Engine.Definition;
 using ScratchyDisk.DmnEngine.Engine.Execution.Context;
+using ScratchyDisk.DmnEngine.Feel.Libraries;
 using ScratchyDisk.DmnEngine.Parser;
 using ScratchyDisk.DmnEngine.Parser.Dto;
 using ScratchyDisk.DmnEngine.Testbed.Models;
@@ -17,11 +18,27 @@ namespace ScratchyDisk.DmnEngine.Testbed.Services;
 public class DmnExecutionService
 {
     private readonly DmnFileService _fileService;
+    private readonly IReadOnlyList<FeelLibrary> _feelLibraries;
     private readonly ConcurrentDictionary<string, (DmnDefinition Definition, DmnModel Model, DateTime LastWrite)> _cache = new();
 
     public DmnExecutionService(DmnFileService fileService)
     {
         _fileService = fileService;
+        _feelLibraries = LoadFeelLibraries();
+    }
+
+    private static IReadOnlyList<FeelLibrary> LoadFeelLibraries()
+    {
+        var configured = Environment.GetEnvironmentVariable("DMN_FEEL_LIBRARIES");
+        if (string.IsNullOrWhiteSpace(configured)) return Array.Empty<FeelLibrary>();
+
+        var libraries = new List<FeelLibrary>();
+        foreach (var path in configured.Split(Path.PathSeparator,
+                     StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            libraries.AddRange(FeelLibraryLoader.LoadFromAssembly(path));
+        }
+        return libraries;
     }
 
     // ── Definition caching ──
@@ -145,7 +162,11 @@ public class DmnExecutionService
 
             var ctx = DmnExecutionContextFactory.CreateExecutionContext(
                 definition,
-                opts => { opts.RecordSnapshots = true; });
+                opts =>
+                {
+                    opts.RecordSnapshots = true;
+                    foreach (var library in _feelLibraries) opts.FeelLibraries.Add(library);
+                });
 
             // Set input parameters
             foreach (var (inputName, jsonValue) in request.Inputs)

@@ -84,6 +84,35 @@ library.AddFunction("isEmpty", new[] { "str" }, "boolean",
 options.FeelLibraries.Add(library);
 ```
 
+## CLI and testbed
+
+Package a provider in an assembly:
+
+```csharp
+public sealed class MyFeelLibraries : IFeelLibraryProvider
+{
+    public IEnumerable<FeelLibrary> GetLibraries()
+    {
+        var library = new FeelLibrary("org.example.libraries", "math");
+        library.AddFunction("double", new[] { "n" }, "number",
+            args => Convert.ToDecimal(args[0]) * 2);
+        yield return library;
+    }
+}
+```
+
+Pass the assembly to the tool:
+
+```bash
+# CLI
+dmnrunner model.dmn --feel-library path/to/MyLibraries.dll
+
+# Testbed: path-separator-delimited list
+DMN_FEEL_LIBRARIES=path/to/MyLibraries.dll dotnet run --project ScratchyDisk.DmnEngine.Testbed
+```
+
+`FeelLibraryLoader` instantiates every public, concrete `IFeelLibraryProvider` with a parameterless constructor and registers the libraries it returns.
+
 ## Discovery
 
 The library declaration can be found in three ways:
@@ -109,8 +138,7 @@ The engine implements the declaration format, import binding, file discovery and
 
 Current limitations:
 
-- FEEL library imports are resolved from the root DMN model. A library imported only by a nested DMN model is not yet bound after model flattening.
-- The CLI and testbed do not have a mechanism for registering host implementations; use the execution API for libraries that need code.
+- FEEL library aliases must be unique across the root and imported models after flattening. Two models that use the same alias for different namespaces are reported as an error; rename one import.
 - Declared types are metadata for named-argument and arity handling, not a static type system.
 
 ## References
