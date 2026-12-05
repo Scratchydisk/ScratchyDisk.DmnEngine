@@ -56,6 +56,8 @@ Canonical references:
 
 B-FEEL models are rejected with a clear unsupported-language error rather than being silently evaluated as FEEL. ONNX is optional for DMN 1.6 Level 3 conformance and is not implemented.
 
+The full boxed-expression vocabulary, the XML/FEEL distinction and what the common editors expose are described in [Boxed expressions](docs/boxed-expressions.md) and [DMN editors and boxed expressions](docs/dmn-editors.md).
+
 ## Testing and conformance
 
 The engine is developed test-first against the OMG specifications:
@@ -240,6 +242,8 @@ npm run generate
 | Document | Description |
 |----------|-------------|
 | [Model sets](docs/model-sets.md) | Loading a folder of models by namespace, import resolution, metadata rules |
+| [Boxed expressions](docs/boxed-expressions.md) | The full decision-logic vocabulary, XML boxes vs FEEL text, engine mapping |
+| [DMN editors](docs/dmn-editors.md) | What Camunda Modeler and dmn-js expose, version coverage, authoring the rest |
 | [DMN TCK baseline](docs/tck.md) | Conformance runner, result vocabulary, comparison rules, ratchet workflow |
 | [Conformance test policy](docs/conformance-test-policy.md) | Test-first rule, canonical sources, citation and traceability requirements |
 | [Testbed](docs/testbed.md) | Web-based test lab for DMN files |
