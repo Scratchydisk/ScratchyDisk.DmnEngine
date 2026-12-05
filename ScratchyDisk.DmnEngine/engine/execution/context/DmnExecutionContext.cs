@@ -14,6 +14,7 @@ using ScratchyDisk.DmnEngine.Feel.Ast;
 using ScratchyDisk.DmnEngine.Feel.Eval;
 using ScratchyDisk.DmnEngine.Feel.Parsing;
 using ScratchyDisk.DmnEngine.Feel.Types;
+using ScratchyDisk.DmnEngine.Feel.Libraries;
 using ScratchyDisk.DmnEngine.Parser;
 
 namespace ScratchyDisk.DmnEngine.Engine.Execution.Context
@@ -464,7 +465,43 @@ namespace ScratchyDisk.DmnEngine.Engine.Execution.Context
                 evalContext.SetVariable(service.Name, CreateDecisionServiceFunction(service));
             }
 
+            BindFeelLibraries(evalContext);
+
             return evalContext;
+        }
+
+        /// <summary>
+        /// Binds DMN 1.7 FEEL library imports as FEEL contexts under the import
+        /// alias. The host registry supplies the implementations; a parsed
+        /// library file supplies the declarations when no implementation is
+        /// registered.
+        /// </summary>
+        private void BindFeelLibraries(FeelEvaluationContext evalContext)
+        {
+            if (Definition.FeelLibraryImports == null || Definition.FeelLibraryImports.Count == 0) return;
+
+            foreach (var import in Definition.FeelLibraryImports)
+            {
+                var library = options.FeelLibraries.FindByNamespace(import.Namespace) ?? import.Library;
+                if (library == null)
+                {
+                    throw Logger.Fatal<DmnEvaluationException>(
+                        $"FEEL library import '{import.Alias}' uses namespace '{import.Namespace}' " +
+                        "but no library is registered.");
+                }
+
+                if (string.IsNullOrWhiteSpace(import.Alias))
+                {
+                    foreach (var function in library.Functions)
+                        evalContext.SetVariable(function.Name, function.ToFeelFunction());
+                    continue;
+                }
+
+                var libraryContext = new FeelContext();
+                foreach (var function in library.Functions)
+                    libraryContext.Put(function.Name, function.ToFeelFunction());
+                evalContext.SetVariable(import.Alias, libraryContext);
+            }
         }
 
         /// <summary>
@@ -541,6 +578,17 @@ namespace ScratchyDisk.DmnEngine.Engine.Execution.Context
                 scope.AddName(alias);
             foreach (var alias in Definition.ImportAliases.Keys)
                 scope.AddName(alias);
+
+            if (Definition.FeelLibraryImports != null)
+            {
+                foreach (var import in Definition.FeelLibraryImports)
+                {
+                    if (!string.IsNullOrWhiteSpace(import.Alias)) scope.AddName(import.Alias);
+                    var library = options.FeelLibraries.FindByNamespace(import.Namespace) ?? import.Library;
+                    if (library == null) continue;
+                    foreach (var function in library.Functions) scope.AddName(function.Name);
+                }
+            }
 
             return scope;
         }

@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using ScratchyDisk.DmnEngine.Feel.Libraries;
 using ScratchyDisk.DmnEngine.Parser;
 using ScratchyDisk.DmnEngine.Parser.Dto;
 
@@ -17,6 +18,9 @@ namespace ScratchyDisk.DmnEngine.Engine.Definition
     {
         private readonly Dictionary<string, string> pathsByNamespace =
             new Dictionary<string, string>(StringComparer.Ordinal);
+
+        private readonly Dictionary<string, List<string>> feelLibraryPathsByNamespace =
+            new Dictionary<string, List<string>>(StringComparer.Ordinal);
 
         private readonly Dictionary<string, string> pathsByName =
             new Dictionary<string, string>(StringComparer.Ordinal);
@@ -107,8 +111,49 @@ namespace ScratchyDisk.DmnEngine.Engine.Definition
                 }
             }
 
+            foreach (var file in System.IO.Directory.GetFiles(set.Directory, "*.feel", search).OrderBy(f => f, StringComparer.Ordinal))
+            {
+                FeelLibrary library;
+                try
+                {
+                    library = FeelLibraryParser.ParseFile(file);
+                }
+                catch (Exception ex)
+                {
+                    if (!ignoreParseErrors)
+                        throw new DmnModelSetException($"Failed to parse FEEL library '{file}': {ex.Message}", ex);
+                    errors.Add(new DmnModelSetError(file, ex.Message));
+                    continue;
+                }
+
+                if (!set.feelLibraryPathsByNamespace.TryGetValue(library.Namespace, out var paths))
+                {
+                    paths = new List<string>();
+                    set.feelLibraryPathsByNamespace[library.Namespace] = paths;
+                }
+                paths.Add(file);
+            }
+
             set.Errors = errors;
             return set;
+        }
+
+        /// <summary>
+        /// Tries to load a FEEL library from the set by its namespace. Returns
+        /// false when the namespace is unknown or when more than one library
+        /// declares the same namespace, because the import does not name the
+        /// library.
+        /// </summary>
+        internal bool TryLoadFeelLibraryByNamespace(string libraryNamespace, out FeelLibrary library)
+        {
+            library = null;
+            if (string.IsNullOrWhiteSpace(libraryNamespace) ||
+                !feelLibraryPathsByNamespace.TryGetValue(libraryNamespace, out var paths) ||
+                paths.Count != 1)
+                return false;
+
+            library = FeelLibraryParser.ParseFile(paths[0]);
+            return true;
         }
 
         /// <summary>Returns true when a model with the namespace is present.</summary>

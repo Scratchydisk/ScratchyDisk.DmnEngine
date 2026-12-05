@@ -12,7 +12,7 @@ See the latest changes in the [changelog](changelog.md).
 
 - **Full FEEL evaluator** — ANTLR4-based lexer, parser, and tree-walking interpreter supporting the complete FEEL expression language, including `if`/`then`/`else`, `for`/`in`/`return`, `some`/`every` quantifiers, list/context operations, ranges, and ~80 built-in functions
 - **DMN 1.1 through 1.6** — auto-detects the DMN version from the XML namespace
-- **DMN 1.7 Beta 1 preview** — unversioned model and DI namespaces, required `definitions/@dmnVersion`, `Parse17`/`ParseString17` and B-FEEL 1.7 semantics
+- **DMN 1.7 Beta 1 preview** — unversioned model and DI namespaces, required `definitions/@dmnVersion`, `Parse17`/`ParseString17`, B-FEEL 1.7 semantics and FEEL library declarations
 - **FEEL 1.6 additions** — descendant expressions, temporal `.value`, single-parameter rounding, zoned date-time construction and numeric literal forms
 - **B-FEEL 1.6 and 1.7 Beta** — the business-friendly FEEL dialect: two-valued boolean logic, typed defaults for failed operations, arithmetic coercion and the 1.7 §11.7 null-collection rules
 - **DMN 1.6 error handling** — lenient diagnostics by default, with an opt-in strict mode
@@ -45,7 +45,8 @@ See the latest changes in the [changelog](changelog.md).
 | DMN imports and multi-model folders (`DmnModelSet`) | Supported |
 | Declared FEEL type conformance at decision, parameter and result boundaries | Supported |
 | OMG DMN TCK (pinned snapshot, committed baseline) | 3,419 of 3,437 cases; remaining 18 need external Java classes |
-| B-FEEL dialect (DMN 1.6 and DMN 1.7 Beta 1) | Supported, including two-valued logic, typed defaults, arithmetic coercion and the 1.7 §11.7 null-collection rules; FEEL Libraries are deferred ([details](docs/feel-vs-b-feel.md)) |
+| B-FEEL dialect (DMN 1.6 and DMN 1.7 Beta 1) | Supported, including two-valued logic, typed defaults, arithmetic coercion and the 1.7 §11.7 null-collection rules ([details](docs/feel-vs-b-feel.md)) |
+| FEEL libraries (DMN 1.7 §10.3.5) | Supported through `.feel` declarations, `locationURI` or `DmnModelSet` discovery, and host-registered implementations; loading external Java/Python artifacts is deferred ([details](docs/feel-libraries.md)) |
 | ONNX external functions | Deferred (optional for Level 3 conformance) |
 
 ### B-FEEL at a glance
@@ -71,7 +72,7 @@ Canonical references:
 - [B-FEEL language URI](https://www.omg.org/spec/DMN/20240513/B-FEEL/)
 - [Conformance test policy](docs/conformance-test-policy.md)
 
-DMN 1.6 B-FEEL models are evaluated with the chapter 11 semantics, and DMN 1.7 Beta 1 models use the 1.7 §11.7 null-collection rules. A version/URI mismatch is rejected with a clear error rather than being silently evaluated with the wrong dialect. FEEL Libraries (DMN 1.7 §10.3.5) are deferred. ONNX is optional for DMN 1.6 Level 3 conformance and is not implemented.
+DMN 1.6 B-FEEL models are evaluated with the chapter 11 semantics, and DMN 1.7 Beta 1 models use the 1.7 §11.7 null-collection rules. A version/URI mismatch is rejected with a clear error rather than being silently evaluated with the wrong dialect. DMN 1.7 FEEL libraries are described in [FEEL libraries](docs/feel-libraries.md). ONNX is optional for DMN 1.6 Level 3 conformance and is not implemented.
 
 The full boxed-expression vocabulary, the XML/FEEL distinction and what the common editors expose are described in [Boxed expressions](docs/boxed-expressions.md) and [DMN editors and boxed expressions](docs/dmn-editors.md).
 
@@ -263,6 +264,7 @@ npm run generate
 | [Model sets](docs/model-sets.md) | Loading a folder of models by namespace, import resolution, metadata rules |
 | [Boxed expressions](docs/boxed-expressions.md) | The full decision-logic vocabulary, XML boxes vs FEEL text, engine mapping |
 | [FEEL and B-FEEL](docs/feel-vs-b-feel.md) | The same grammar with different null semantics, typed defaults, the supported 1.6 and 1.7 Beta implementations and the URI boundary |
+| [FEEL libraries](docs/feel-libraries.md) | DMN 1.7 library declarations, imports, `.feel` discovery and host-registered implementations |
 | [DMN editors](docs/dmn-editors.md) | What Camunda Modeler and dmn-js expose, version coverage, authoring the rest |
 | [DMN TCK baseline](docs/tck.md) | Conformance runner, result vocabulary, comparison rules, ratchet workflow |
 | [Conformance test policy](docs/conformance-test-policy.md) | Test-first rule, canonical sources, citation and traceability requirements |

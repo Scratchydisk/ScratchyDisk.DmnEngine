@@ -1,4 +1,6 @@
-﻿namespace ScratchyDisk.DmnEngine.Engine.Execution.Context
+﻿using ScratchyDisk.DmnEngine.Feel.Libraries;
+
+namespace ScratchyDisk.DmnEngine.Engine.Execution.Context
 {
     /// <summary>
     /// Execution configuration options
@@ -37,5 +39,11 @@
         /// DMN 1.6 error handling mode (lenient by default).
         /// </summary>
         public DmnErrorHandlingMode ErrorHandlingMode { get; set; } = DmnErrorHandlingMode.Lenient;
+
+        /// <summary>
+        /// Host implementations for DMN 1.7 FEEL library imports. Libraries are
+        /// matched by the namespace on the import.
+        /// </summary>
+        public FeelLibraryRegistry FeelLibraries { get; } = new FeelLibraryRegistry();
     }
 }

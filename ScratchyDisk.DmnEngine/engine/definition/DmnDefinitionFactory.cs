@@ -162,8 +162,11 @@ namespace ScratchyDisk.DmnEngine.Engine.Definition
 
             ModelImportResolver.Resolve(source, models);
             ValidateExpressionLanguages(source);
+            var feelLibraryImports = FeelLibraryImportResolver.Resolve(source, models);
             var factory = new DmnDefinitionFactory(source);
-            return factory.ProcessModel();
+            var definition = factory.ProcessModel();
+            definition.FeelLibraryImports = feelLibraryImports;
+            return definition;
         }
         private static void ValidateExpressionLanguages(DmnModel source)
         {

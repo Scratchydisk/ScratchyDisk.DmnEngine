@@ -4,7 +4,7 @@ DMN has one expression grammar, FEEL, and two semantic profiles for it. B-FEEL (
 
 This page summarises what changes, how the two dialects are selected, what DMN 1.7 Beta 1 added, and what the engine does with a B-FEEL declaration.
 
-> **Status:** DMN 1.6 B-FEEL and the DMN 1.7 Beta 1 B-FEEL dialect are implemented on the preview branch. 1.7 adds the §11.7 null-collection rules; FEEL Libraries (§10.3.5) remain deferred.
+> **Status:** DMN 1.6 B-FEEL and the DMN 1.7 Beta 1 B-FEEL dialect are implemented on the preview branch. 1.7 adds the §11.7 null-collection rules; the separate 1.7 FEEL library feature is covered in [FEEL libraries](feel-libraries.md).
 
 ## The one-sentence difference
 
@@ -212,3 +212,4 @@ The arithmetic table is consistent once the precedence of the conversion rules i
 - Engine: `parser/DmnExpressionLanguage.cs`, `engine/definition/DmnDefinitionFactory.cs`, `engine/definition/ExpressionLanguageInheritance.cs`, `feel/FeelDialect.cs`, `feel/eval/FeelBFeelSemantics.cs`, `feel/functions/FeelBuiltInFunctions.cs`
 - Canonical tests: `ScratchyDisk.DmnEngine.Test.Shared/unit/v16/Dmn16BFeelEvaluationTests.cs`, `ScratchyDisk.DmnEngine.Test.Shared/unit/v17/DmnParser17Tests.cs`
 - [Boxed expressions](boxed-expressions.md) — the XML boxes that carry these expressions
+- [FEEL libraries](feel-libraries.md) — DMN 1.7 library declarations and imports

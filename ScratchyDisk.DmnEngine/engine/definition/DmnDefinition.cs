@@ -51,6 +51,10 @@ namespace ScratchyDisk.DmnEngine.Engine.Definition
         /// <summary>Imported names mapped to the definition variable that holds their value.</summary>
         public IReadOnlyDictionary<string, string> ImportAliases { get; }
 
+        /// <summary>FEEL library imports (DMN 1.7 section 10.3.5).</summary>
+        public IReadOnlyList<FeelLibraryImport> FeelLibraryImports { get; internal set; }
+            = Array.Empty<FeelLibraryImport>();
+
         /// <summary>Imported decisions addressed by namespace#name.</summary>
         public IReadOnlyDictionary<string, string> QualifiedDecisionNames { get; }
 

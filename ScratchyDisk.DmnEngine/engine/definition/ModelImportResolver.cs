@@ -88,6 +88,10 @@ namespace ScratchyDisk.DmnEngine.Engine.Definition
 
                 foreach (var import in entry.Model.Imports)
                 {
+                    // FEEL library imports are resolved separately; they are not
+                    // DMN definitions and must not be flattened into the model.
+                    if (FeelLibraryImport.IsFeelImportType(import.ImportType)) continue;
+
                     var importNamespace = import.Namespace ?? "";
                     if (!byNamespace.TryGetValue(importNamespace, out var target))
                     {
